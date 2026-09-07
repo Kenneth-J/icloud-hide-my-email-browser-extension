@@ -30,7 +30,12 @@ import {
   faQuestionCircle,
 } from '@fortawesome/free-solid-svg-icons';
 import { faFirefoxBrowser } from '@fortawesome/free-brands-svg-icons';
-import { MessageType, sendMessageToTab } from '../../messages';
+import {
+  MessageType,
+  SyncAuthRequestData,
+  SyncAuthResponseData,
+  sendMessageToTab,
+} from '../../messages';
 import {
   ErrorMessage,
   LoadingButton,
@@ -64,51 +69,39 @@ const SignInInstructions = () => {
   return (
     <TitledComponent title="Hide My Email" subtitle="请先登录到 iCloud 账号">
       <div className="space-y-4">
-        <div className="text-sm space-y-2">
+        <div className="text-sm space-y-2 text-slate-600">
           <p>
             要使用此扩展，请先在以下网站登录您的 iCloud 账号：{' '}
-            <Link
-              href="https://icloud.com"
-              className="font-semibold"
-              aria-label="前往 iCloud.com"
-            >
+            <Link href="https://icloud.com" aria-label="前往 iCloud.com">
               icloud.com
             </Link>
             。
           </p>
           <p>
             请确保完成完整的登录验证流程，包括{' '}
-            <span className="font-semibold">双重认证</span> 和{' '}
-            <span className="font-semibold">信任此浏览器</span>。
+            <span className="font-semibold text-slate-800">双重认证</span> 和{' '}
+            <span className="font-semibold text-slate-800">信任此浏览器</span>。
           </p>
         </div>
-        <div
-          className="flex p-3 text-sm border text-gray-600 rounded-lg bg-gray-50"
-          role="alert"
-        >
-          <FontAwesomeIcon icon={faInfoCircle} className="mr-2 mt-1" />
+        <div className="hme-callout" role="alert">
+          <FontAwesomeIcon icon={faInfoCircle} className="mt-0.5" />
           <span className="sr-only">Info</span>
           <div>
             <span className="font-semibold">提示：</span> 建议勾选下方弹框中的{' '}
             <span className="font-semibold">保持登录状态</span> 以防扩展掉线。
           </div>
         </div>
-        <div
-          className="flex p-3 text-sm border border-amber-200 text-amber-800 rounded-lg bg-amber-50"
-          role="alert"
-        >
-          <FontAwesomeIcon icon={faBan} className="mr-2 mt-1" />
+        <div className="hme-callout hme-callout--warn" role="alert">
+          <FontAwesomeIcon icon={faBan} className="mt-0.5" />
           <span className="sr-only">Warning</span>
           <div>
             <span className="font-semibold">注意：</span>请不要使用{' '}
-            <span className="font-semibold">Passkey</span> 登录，否则登录状态通常不会持续，扩展会频繁掉线。
+            <span className="font-semibold">Passkey</span>{' '}
+            登录，否则登录状态通常不会持续，扩展会频繁掉线。
           </div>
         </div>
-        <div
-          className="flex p-3 text-sm border text-gray-600 rounded-lg bg-gray-50"
-          role="alert"
-        >
-          <FontAwesomeIcon icon={faInfoCircle} className="mr-2 mt-1" />
+        <div className="hme-callout" role="alert">
+          <FontAwesomeIcon icon={faInfoCircle} className="mt-0.5" />
           <span className="sr-only">Info</span>
           <div>
             <span className="font-semibold">隐私提示：</span>若您已开启{' '}
@@ -116,7 +109,6 @@ const SignInInstructions = () => {
             未经设备授权无法读取相册、通讯录等隐私数据，可放心使用。扩展相关代码已在{' '}
             <Link
               href="https://github.com/imNebula/icloud-hide-my-email-browser-extension"
-              className="font-semibold"
               aria-label="扩展源码仓库"
             >
               GitHub
@@ -125,22 +117,19 @@ const SignInInstructions = () => {
           </div>
         </div>
         {isFirefox && (
-          <div
-            className="flex p-3 text-sm border text-gray-600 rounded-lg bg-gray-50"
-            role="alert"
-          >
-            <FontAwesomeIcon icon={faFirefoxBrowser} className="mr-2 mt-1" />
+          <div className="hme-callout" role="alert">
+            <FontAwesomeIcon icon={faFirefoxBrowser} className="mt-0.5" />
             <span className="sr-only">Info</span>
             <div>
               如果您正在使用{' '}
               <Link
                 href="https://support.mozilla.org/en-US/kb/containers"
-                className="font-semibold"
                 aria-label="Firefox 容器文档"
               >
                 Firefox 容器功能
               </Link>
-              ，请确保在一个系统默认的外部标签页（不要在容器内）登录您的 iCloud 账号。
+              ，请确保在一个系统默认的外部标签页（不要在容器内）登录您的 iCloud
+              账号。
             </div>
           </div>
         )}
@@ -149,21 +138,20 @@ const SignInInstructions = () => {
             href={userguideUrl}
             target="_blank"
             rel="noreferrer"
-            className="w-full justify-center text-gray-800 bg-white border border-gray-200 hover:bg-gray-50 hover:-translate-y-0.5 focus:ring-4 focus:outline-hidden focus:ring-gray-100 font-bold rounded-full px-5 py-2.5 text-center mr-2 inline-flex items-center transition-all shadow-[0_4px_16px_rgba(0,0,0,0.06)]"
+            className="hme-btn hme-btn--ghost hme-btn--block"
             aria-label="Help"
           >
-            <FontAwesomeIcon icon={faQuestionCircle} className="mr-1" />
+            <FontAwesomeIcon icon={faQuestionCircle} />
             帮助
           </a>
           <a
             href="https://icloud.com"
             target="_blank"
             rel="noreferrer"
-            className="w-full justify-center text-gray-800 bg-white border border-gray-200 hover:bg-gray-50 hover:-translate-y-0.5 focus:ring-4 focus:outline-hidden focus:ring-gray-100 font-bold rounded-full px-5 py-2.5 text-center mr-2 inline-flex items-center transition-all shadow-[0_4px_16px_rgba(0,0,0,0.06)]"
+            className="hme-btn hme-btn--primary hme-btn--block"
             aria-label="Go to iCloud.com"
           >
-            <FontAwesomeIcon icon={faExternalLink} className="mr-1" /> 前往
-            icloud.com
+            <FontAwesomeIcon icon={faExternalLink} /> 前往 icloud.com
           </a>
         </div>
       </div>
@@ -180,33 +168,27 @@ const ReservationResult = (props: { hme: HmeEmail }) => {
     await sendMessageToTab(MessageType.Autofill, props.hme.hme);
   };
 
-  const btnClassName =
-    'focus:outline-hidden text-white bg-green-700 hover:bg-green-800 focus:ring-4 focus:ring-green-300 font-medium rounded-lg text-sm px-5 py-2.5 block w-full';
-
   return (
-    <div
-      className="space-y-2 p-2 text-sm text-green-700 bg-green-100 rounded-lg"
-      role="alert"
-    >
+    <div className="hme-callout hme-callout--success space-y-3" role="alert">
       <p>
         <strong>{props.hme.hme}</strong> 已被成功保留！
       </p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 w-full">
         <button
           type="button"
-          className={btnClassName}
+          className="hme-btn hme-btn--success hme-btn--block"
           onClick={onCopyToClipboardClick}
         >
-          <FontAwesomeIcon icon={faClipboard} className="mr-1" />
-          复制到剪贴板
+          <FontAwesomeIcon icon={faClipboard} />
+          复制
         </button>
         <button
           type="button"
-          className={btnClassName}
+          className="hme-btn hme-btn--success hme-btn--block"
           onClick={onAutofillClick}
         >
-          <FontAwesomeIcon icon={faCheck} className="mr-1" />
-          自动填充
+          <FontAwesomeIcon icon={faCheck} />
+          填充
         </button>
       </div>
     </div>
@@ -219,13 +201,14 @@ const FooterButton = (
     HTMLButtonElement
   >
 ) => {
+  const { label, icon, className, ...buttonProps } = props;
   return (
     <button
-      className="inline-flex items-center justify-center px-4 py-2 font-bold text-gray-800 bg-white border border-gray-200 rounded-full shadow-[0_4px_16px_rgba(0,0,0,0.06)] hover:bg-gray-50 hover:-translate-y-0.5 focus:ring-4 focus:outline-hidden focus:ring-gray-100 transition-all text-sm"
-      {...props}
+      className={`hme-btn hme-btn--ghost ${className || ''}`}
+      {...buttonProps}
     >
-      <FontAwesomeIcon icon={props.icon} className="mr-1" />
-      {props.label}
+      <FontAwesomeIcon icon={icon} />
+      {label}
     </button>
   );
 };
@@ -245,7 +228,7 @@ const SignOutButton = (props: {
 }) => {
   return (
     <FooterButton
-      className="text-blue-600 hover:text-blue-700 focus:outline-blue-600"
+      className="w-full"
       onClick={async () => {
         await props.client.signOut();
         // TODO: call the react state setter instead
@@ -365,31 +348,35 @@ const HmeGenerator = (props: {
   const isReservationFormDisabled =
     isEmailRefreshSubmitting || hmeEmail == reservedHme?.hme;
 
-  const reservationFormInputClassName =
-    'appearance-none rounded-lg relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-hidden focus:border-blue-600 focus:z-10 sm:text-sm';
-
   return (
     <TitledComponent
       title="Hide My Email"
-      subtitle={`为 '${tabHost}' 创建专属隐藏邮箱`}
+      subtitle={tabHost ? `为 ${tabHost} 创建专属隐藏邮箱` : '创建专属隐藏邮箱'}
     >
-      <div className="text-center space-y-1">
-        <div>
-          <span className="text-2xl">
-            <button className="mr-2" onClick={onEmailRefreshClick}>
-              <FontAwesomeIcon
-                className="text-blue-600 hover:text-blue-700 align-text-bottom"
-                icon={faRefresh}
-                spin={isEmailRefreshSubmitting}
-              />
-            </button>
-            {hmeEmail}
-          </span>
-          {fwdToEmail !== undefined && (
-            <p className="text-gray-400">所有邮件将转发至：{fwdToEmail}</p>
-          )}
+      <div
+        className={`hme-email-card ${
+          isEmailRefreshSubmitting ? 'is-loading' : ''
+        }`}
+      >
+        <div className="hme-email-row">
+          <button
+            className="hme-icon-btn"
+            onClick={onEmailRefreshClick}
+            aria-label="刷新邮箱地址"
+            type="button"
+          >
+            <FontAwesomeIcon icon={faRefresh} spin={isEmailRefreshSubmitting} />
+          </button>
+          <div className="hme-email-address">{hmeEmail || '正在生成地址'}</div>
         </div>
-        {hmeError && <ErrorMessage>{hmeError}</ErrorMessage>}
+        {fwdToEmail !== undefined && (
+          <p className="hme-email-meta">所有邮件将转发至：{fwdToEmail}</p>
+        )}
+        {hmeError && (
+          <div className="mt-3">
+            <ErrorMessage>{hmeError}</ErrorMessage>
+          </div>
+        )}
       </div>
       {hmeEmail && (
         <div className="space-y-3">
@@ -400,7 +387,7 @@ const HmeGenerator = (props: {
             onSubmit={onUseSubmit}
           >
             <div>
-              <label htmlFor="label" className="block font-medium">
+              <label htmlFor="label" className="hme-label">
                 保存应用/网站标签
               </label>
               <input
@@ -409,18 +396,18 @@ const HmeGenerator = (props: {
                 required
                 value={label || ''}
                 onChange={(e) => setLabel(e.target.value)}
-                className={reservationFormInputClassName}
+                className="hme-input"
                 disabled={isReservationFormDisabled}
               />
             </div>
             <div>
-              <label htmlFor="note" className="block font-medium">
+              <label htmlFor="note" className="hme-label">
                 添加备忘录（可选）
               </label>
               <textarea
                 id="note"
-                rows={1}
-                className={reservationFormInputClassName}
+                rows={2}
+                className="hme-textarea"
                 placeholder="写点备注方便以后区分..."
                 value={note || ''}
                 onChange={(e) => setNote(e.target.value)}
@@ -438,17 +425,14 @@ const HmeGenerator = (props: {
           {reservedHme && <ReservationResult hme={reservedHme} />}
         </div>
       )}
-      <div className="grid grid-cols-2">
-        <div>
-          <FooterButton
-            onClick={() => props.callback('MANAGE')}
-            icon={faList}
-            label="管理您的邮箱地址"
-          />
-        </div>
-        <div className="text-right">
-          <SignOutButton {...props} />
-        </div>
+      <div className="grid grid-cols-2 gap-3">
+        <FooterButton
+          onClick={() => props.callback('MANAGE')}
+          icon={faList}
+          label="管理地址"
+          className="w-full"
+        />
+        <SignOutButton {...props} />
       </div>
     </TitledComponent>
   );
@@ -510,48 +494,43 @@ const HmeDetails = (props: {
     await sendMessageToTab(MessageType.Autofill, props.hme.hme);
   };
 
-  const btnClassName =
-    'w-full justify-center text-gray-800 bg-white border border-gray-200 hover:bg-gray-50 hover:-translate-y-0.5 focus:ring-4 focus:outline-hidden focus:ring-gray-100 font-bold rounded-full shadow-[0_4px_16px_rgba(0,0,0,0.06)] px-2 py-3 text-center inline-flex items-center transition-all';
-  const labelClassName = 'font-bold';
-  const valueClassName = 'text-gray-500 truncate';
-
   return (
-    <div className="space-y-2">
+    <div className="hme-pane-enter space-y-3">
       <div>
-        <p className={labelClassName}>生成的匿名邮箱</p>
-        <p title={props.hme.hme} className={valueClassName}>
+        <p className="hme-meta-label">生成的匿名邮箱</p>
+        <p title={props.hme.hme} className="hme-meta-value">
           {props.hme.isActive || (
             <FontAwesomeIcon
               title="目前已停用"
               icon={faBan}
-              className="text-red-500 mr-1"
+              className="hme-list-inactive mr-1"
             />
           )}
           {props.hme.hme}
         </p>
       </div>
       <div>
-        <p className={labelClassName}>网站/应用标签</p>
-        <p title={props.hme.label} className={valueClassName}>
+        <p className="hme-meta-label">网站/应用标签</p>
+        <p title={props.hme.label} className="hme-meta-value">
           {props.hme.label}
         </p>
       </div>
       <div>
-        <p className={labelClassName}>邮件转发至</p>
-        <p title={props.hme.forwardToEmail} className={valueClassName}>
+        <p className="hme-meta-label">邮件转发至</p>
+        <p title={props.hme.forwardToEmail} className="hme-meta-value">
           {props.hme.forwardToEmail}
         </p>
       </div>
       <div>
-        <p className={labelClassName}>保留创建时间</p>
-        <p className={valueClassName}>
+        <p className="hme-meta-label">保留创建时间</p>
+        <p className="hme-meta-value">
           {new Date(props.hme.createTimestamp).toLocaleString()}
         </p>
       </div>
       {props.hme.note && (
         <div>
-          <p className={labelClassName}>补充备注</p>
-          <p title={props.hme.note} className={valueClassName}>
+          <p className="hme-meta-label">补充备注</p>
+          <p title={props.hme.note} className="hme-meta-value">
             {props.hme.note}
           </p>
         </div>
@@ -560,25 +539,23 @@ const HmeDetails = (props: {
       <div className="grid grid-cols-3 gap-2">
         <button
           title="复制到剪贴板"
-          className={btnClassName}
+          className="hme-btn hme-btn--ghost hme-btn--block"
           onClick={onCopyClick}
+          type="button"
         >
           <FontAwesomeIcon icon={faClipboard} />
         </button>
         <button
           title="自动在网页上填充"
-          className={btnClassName}
+          className="hme-btn hme-btn--ghost hme-btn--block"
           onClick={onAutofillClick}
+          type="button"
         >
           <FontAwesomeIcon icon={faCheck} />
         </button>
         <LoadingButton
           title={props.hme.isActive ? '停用此邮箱' : '重新启用'}
-          className={`${btnClassName} ${
-            props.hme.isActive
-              ? '!text-red-600 !border-red-200 hover:!bg-red-50'
-              : ''
-          }`}
+          variant={props.hme.isActive ? 'danger' : 'ghost'}
           onClick={onActivationClick}
           loading={isActivateSubmitting}
         >
@@ -587,11 +564,12 @@ const HmeDetails = (props: {
         {!props.hme.isActive && (
           <LoadingButton
             title="彻底删除此项"
-            className={`${btnClassName} !text-red-600 !border-red-200 hover:!bg-red-50 col-span-3`}
+            variant="danger"
+            className="col-span-3"
             onClick={onDeletionClick}
             loading={isDeleteSubmitting}
           >
-            <FontAwesomeIcon icon={faTrashAlt} className="mr-1" /> 彻底删除
+            <FontAwesomeIcon icon={faTrashAlt} /> 彻底删除
           </LoadingButton>
         )}
       </div>
@@ -671,13 +649,13 @@ const HmeManager = (props: {
     const selectedHmeEmail = hmeEmails[selectedHmeIdx];
 
     const searchBox = (
-      <div className="relative p-2 rounded-tl-md bg-gray-100">
-        <div className="absolute inset-y-0 flex items-center pl-3 pointer-events-none">
-          <FontAwesomeIcon className="text-gray-400" icon={faSearch} />
+      <div className="hme-search relative">
+        <div className="hme-search-icon">
+          <FontAwesomeIcon icon={faSearch} />
         </div>
         <input
           type="search"
-          className="bg-[Canvas] pl-9 p-2 w-full rounded-lg placeholder-gray-400 border border-gray-200 focus:outline-hidden focus:border-blue-600"
+          className="hme-input pl-8"
           placeholder="搜索名称或邮箱地址..."
           aria-label="在您的保留邮箱清单中搜索"
           onChange={(e) => {
@@ -688,24 +666,19 @@ const HmeManager = (props: {
       </div>
     );
 
-    const btnBaseClassName =
-      'p-2 w-full text-left border-b last:border-b-0 cursor-pointer truncate focus:outline-blue-600';
-    const btnClassName = `${btnBaseClassName} hover:bg-gray-100`;
-    const selectedBtnClassName = `${btnBaseClassName} text-white bg-blue-600 font-medium`;
-
     const labelList = hmeEmails.map((hme, idx) => (
       <button
         key={idx}
         aria-current={selectedHmeIdx === idx}
         type="button"
-        className={idx === selectedHmeIdx ? selectedBtnClassName : btnClassName}
+        className={`hme-list-item ${idx === selectedHmeIdx ? 'is-active' : ''}`}
         onClick={() => setSelectedHmeIdx(idx)}
       >
         {hme.isActive ? (
           hme.label
         ) : (
           <div title="目前已停用">
-            <FontAwesomeIcon icon={faBan} className="text-red-500 mr-1" />
+            <FontAwesomeIcon icon={faBan} className="hme-list-inactive mr-1" />
             {hme.label}
           </div>
         )}
@@ -713,20 +686,21 @@ const HmeManager = (props: {
     ));
 
     const noSearchResult = (
-      <div className="p-3 wrap-break-word text-center text-gray-400">
+      <div className="hme-empty wrap-break-word">
         没有找到与 &quot;{searchPrompt}&quot; 相关的邮箱
       </div>
     );
 
     return (
-      <div className="grid grid-cols-2" style={{ height: 398 }}>
-        <div className="overflow-y-auto text-sm rounded-l-md border border-gray-200">
-          <div className="sticky top-0 border-b">{searchBox}</div>
+      <div className="hme-manager">
+        <div className="hme-manager-list">
+          {searchBox}
           {hmeEmails.length === 0 && searchPrompt ? noSearchResult : labelList}
         </div>
-        <div className="overflow-y-auto p-2 rounded-r-md border border-l-0 border-gray-200">
+        <div className="hme-manager-detail">
           {selectedHmeEmail && (
             <HmeDetails
+              key={selectedHmeEmail.anonymousId}
               client={props.client}
               hme={selectedHmeEmail}
               activationCallback={activationCallbackFactory(selectedHmeEmail)}
@@ -739,9 +713,7 @@ const HmeManager = (props: {
   };
 
   const emptyState = (
-    <div className="text-center text-lg text-gray-400">
-      云端没有任何可显示的隐藏邮箱记录
-    </div>
+    <div className="hme-empty">云端没有任何可显示的隐藏邮箱记录</div>
   );
 
   const resolveMainChildComponent = (): ReactNode => {
@@ -761,22 +733,16 @@ const HmeManager = (props: {
   };
 
   return (
-    <TitledComponent
-      title="Hide My Email"
-      subtitle="管理您的保留邮箱记录"
-    >
+    <TitledComponent title="Hide My Email" subtitle="管理您的保留邮箱记录">
       {resolveMainChildComponent()}
-      <div className="grid grid-cols-2">
-        <div>
-          <FooterButton
-            onClick={() => props.callback('GENERATE')}
-            icon={faPlus}
-            label="生成新的匿名邮箱"
-          />
-        </div>
-        <div className="text-right">
-          <SignOutButton {...props} />
-        </div>
+      <div className="grid grid-cols-2 gap-3">
+        <FooterButton
+          onClick={() => props.callback('GENERATE')}
+          icon={faPlus}
+          label="生成新地址"
+          className="w-full"
+        />
+        <SignOutButton {...props} />
       </div>
     </TitledComponent>
   );
@@ -835,11 +801,13 @@ const Popup = () => {
 
   useEffect(() => {
     const syncClientAuthState = async () => {
-      const isAuthenticated =
-        clientState?.setupUrl !== undefined &&
-        (await new ICloudClient(clientState.setupUrl).isAuthenticated());
+      const result = (await browser.runtime.sendMessage({
+        type: MessageType.SyncAuth,
+        data: { deauthOnFailure: true } as SyncAuthRequestData,
+      })) as SyncAuthResponseData | undefined;
 
-      if (isAuthenticated) {
+      if (result?.authenticated && result.clientState) {
+        setClientState(result.clientState);
         setState((prevState) =>
           prevState === PopupState.SignedOut
             ? PopupState.Authenticated
@@ -857,18 +825,14 @@ const Popup = () => {
     if (!isClientStateLoading && !clientAuthStateSynced) {
       syncClientAuthState();
     }
-  }, [
-    setState,
-    setClientState,
-    clientAuthStateSynced,
-    clientState?.setupUrl,
-    isClientStateLoading,
-  ]);
+  }, [setState, setClientState, clientAuthStateSynced, isClientStateLoading]);
 
   return (
-    <div className="min-h-full flex items-center justify-center p-4">
+    <div className="hme-app min-h-full flex items-center justify-center p-4">
       <div className="max-w-md w-full">
-        {isStateLoading || !clientAuthStateSynced ? (
+        {isStateLoading ||
+        !clientAuthStateSynced ||
+        (state !== PopupState.SignedOut && clientState === undefined) ? (
           <Spinner />
         ) : (
           transitionToNextStateElement(state, setState, clientState)

@@ -12,6 +12,8 @@ import {
 import startCase from 'lodash.startcase';
 import isEqual from 'lodash.isequal';
 import { DEFAULT_STORE } from '../../storage';
+import { MessageType, SyncAuthResponseData } from '../../messages';
+import browser from 'webextension-polyfill';
 
 const SELECT_FWD_TO_SIGNED_OUT_CTA_COPY =
   '要选择新的转发邮箱，请先点击扩展图标并按照引导登录您的 iCloud 账号。';
@@ -31,13 +33,24 @@ const SelectFwdToForm = () => {
       setListHmeError(undefined);
       setIsFetching(true);
 
-      if (clientState?.setupUrl === undefined) {
+      let setupUrl = clientState?.setupUrl;
+      if (setupUrl === undefined) {
+        const result = (await browser.runtime.sendMessage({
+          type: MessageType.SyncAuth,
+        })) as SyncAuthResponseData | undefined;
+        if (result?.authenticated && result.clientState?.setupUrl) {
+          setClientState(result.clientState);
+          return;
+        }
+      }
+
+      if (setupUrl === undefined) {
         setListHmeError(SELECT_FWD_TO_SIGNED_OUT_CTA_COPY);
         setIsFetching(false);
         return;
       }
 
-      const client = new ICloudClient(clientState.setupUrl);
+      const client = new ICloudClient(setupUrl);
       const isClientAuthenticated = await client.isAuthenticated();
       if (!isClientAuthenticated) {
         setListHmeError(SELECT_FWD_TO_SIGNED_OUT_CTA_COPY);
@@ -105,7 +118,13 @@ const SelectFwdToForm = () => {
   return (
     <form className="space-y-3" onSubmit={onSelectedFwdToSubmit}>
       {fwdToEmails?.map((fwdToEmail, key) => (
-        <div className="flex items-center mb-3" key={key}>
+        <label
+          className={`hme-choice ${
+            fwdToEmail === selectedFwdToEmail ? 'is-selected' : ''
+          }`}
+          htmlFor={`radio-${key}`}
+          key={key}
+        >
           <input
             onChange={() => setSelectedFwdToEmail(fwdToEmail)}
             checked={fwdToEmail === selectedFwdToEmail}
@@ -113,15 +132,9 @@ const SelectFwdToForm = () => {
             type="radio"
             disabled={isSubmitting}
             name={`fwdto-radio-${key}`}
-            className="cursor-pointer w-4 h-4 accent-gray-900 hover:accent-gray-500"
           />
-          <label
-            htmlFor={`radio-${key}`}
-            className="cursor-pointer ml-2 text-gray-900"
-          >
-            {fwdToEmail}
-          </label>
-        </div>
+          <span>{fwdToEmail}</span>
+        </label>
       ))}
       <LoadingButton loading={isSubmitting}>保存更新</LoadingButton>
       {updateFwdToError && <ErrorMessage>{updateFwdToError}</ErrorMessage>}
@@ -131,10 +144,8 @@ const SelectFwdToForm = () => {
 
 const Disclaimer = () => {
   return (
-    <div>
-      <p>
-        此扩展程序由第三方独立开发，并非由 Apple 赞助、授权或直接关联。
-      </p>
+    <div className="space-y-2 text-sm text-slate-600 leading-relaxed">
+      <p>此扩展程序由第三方独立开发，并非由 Apple 赞助、授权或直接关联。</p>
       <p>
         原始项目由{' '}
         <Link href="https://twitter.com/dedoussis">Dimitrios Dedoussis</Link>{' '}
@@ -147,9 +158,7 @@ const Disclaimer = () => {
         </Link>{' '}
         查看开源代码。
       </p>
-      <p>
-        本扩展本身也遵循同样的 MIT 协议开源。
-      </p>
+      <p>本扩展本身也遵循同样的 MIT 协议开源。</p>
     </div>
   );
 };
@@ -160,10 +169,19 @@ const AutofillForm = () => {
     DEFAULT_STORE.iCloudHmeOptions
   );
 
+  const autofillLabels: Record<string, string> = {
+    button: '输入框旁显示填充按钮',
+    contextMenu: '右键菜单生成隐藏邮箱',
+  };
+
   return (
     <form className="space-y-3">
       {Object.entries(options.autofill).map(([key, value]) => (
-        <div className="flex items-center mb-3" key={key}>
+        <label
+          className={`hme-choice ${value ? 'is-selected' : ''}`}
+          htmlFor={`checkbox-${key}`}
+          key={key}
+        >
           <input
             onChange={() =>
               setOptions({
@@ -175,15 +193,9 @@ const AutofillForm = () => {
             id={`checkbox-${key}`}
             type="checkbox"
             name={`checkbox-${key}`}
-            className="cursor-pointer w-4 h-4 accent-gray-900 hover:accent-gray-500"
           />
-          <label
-            htmlFor={`checkbox-${key}`}
-            className="cursor-pointer ml-2 text-gray-900"
-          >
-            {startCase(key)}
-          </label>
-        </div>
+          <span>{autofillLabels[key] || startCase(key)}</span>
+        </label>
       ))}
     </form>
   );
@@ -191,7 +203,7 @@ const AutofillForm = () => {
 
 const Options = () => {
   return (
-    <div className="w-9/12 m-auto my-3">
+    <div className="hme-app max-w-3xl w-11/12 m-auto py-8">
       <TitledComponent title="Hide My Email" subtitle="扩展设置">
         <div>
           <h3 className="font-bold text-lg mb-3">免责声明</h3>

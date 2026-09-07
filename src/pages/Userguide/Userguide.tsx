@@ -15,13 +15,9 @@ const Notice = (props: {
 }) => {
   const { title, children, isAlert = false } = props;
 
-  const colourPalette = isAlert
-    ? 'bg-yellow-50 border-yellow-400 text-yellow-600'
-    : 'text-gray-600 bg-gray-50';
-
   return (
     <div
-      className={`flex p-3 text-sm border rounded-lg ${colourPalette}`}
+      className={`hme-callout ${isAlert ? 'hme-callout--warn' : ''}`}
       role={isAlert ? 'alert' : 'info'}
     >
       <FontAwesomeIcon
@@ -142,15 +138,17 @@ const SignInInstructionsZh = () => {
       {isFirefox && (
         <Notice title="正在使用 Firefox 多账户容器？" isAlert>
           <p>
-            如果您在容器标签页里登录 icloud.com，扩展将无法工作。请改为在不属于任何容器的
-            <i>默认</i>标签页中登录。登录完成后，无论标签页是否属于容器，扩展都可以正常使用。
+            如果您在容器标签页里登录
+            icloud.com，扩展将无法工作。请改为在不属于任何容器的
+            <i>默认</i>
+            标签页中登录。登录完成后，无论标签页是否属于容器，扩展都可以正常使用。
           </p>
         </Notice>
       )}
       <Notice title="已经登录了？">
         <p>不需要额外操作，扩展已可直接使用。</p>
       </Notice>
-      <Notice title='需要勾选“保持登录状态”吗？'>
+      <Notice title="需要勾选“保持登录状态”吗？">
         <p>
           不是强制要求。您也可以在登录流程中选择不信任当前浏览器，扩展仍然可以工作。但如果保持登录，扩展也会更稳定地维持登录状态，避免频繁重新登录。因此即使不是必需，仍强烈建议
           <span className="font-semibold">勾选“保持登录状态”</span>。
@@ -171,7 +169,8 @@ const SignInInstructionsZh = () => {
       </Notice>
       <Notice title="不要使用 Passkey 登录" isAlert>
         <p>
-          使用 Passkey 登录通常无法让扩展稳定保持登录状态，建议改用常规登录流程。
+          使用 Passkey
+          登录通常无法让扩展稳定保持登录状态，建议改用常规登录流程。
         </p>
       </Notice>
     </div>
@@ -278,8 +277,8 @@ const UsageInstructionsZh = () => {
     <div className="space-y-4">
       <div className="space-y-2">
         <p>
-          在扩展弹窗（📧 图标）中，您可以使用类似 MacOS 系统设置风格的界面来生成新的
-          HideMyEmail 地址，并管理已有地址。
+          在扩展弹窗（📧 图标）中，您可以使用类似 MacOS
+          系统设置风格的界面来生成新的 HideMyEmail 地址，并管理已有地址。
         </p>
         <p>
           <span className="font-semibold">
@@ -391,16 +390,17 @@ const TechnicalOverviewZh = () => {
         <Link href="https://icloud.com" aria-label="前往 iCloud.com">
           icloud.com
         </Link>{' '}
-        Web 应用的客户端行为（即网络请求）来与 iCloud API 交互。身份认证依赖于您按照本指南顶部流程登录后，浏览器里保存的 icloud.com
-        Cookie。
+        Web 应用的客户端行为（即网络请求）来与 iCloud API
+        交互。身份认证依赖于您按照本指南顶部流程登录后，浏览器里保存的
+        icloud.com Cookie。
       </p>
       <p>
-        扩展如何访问 icloud.com 的 Cookie？扩展对 icloud.com
-        的多个路径申请了{' '}
+        扩展如何访问 icloud.com 的 Cookie？扩展对 icloud.com 的多个路径申请了{' '}
         <Link href="https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/host_permissions">
           host permissions
         </Link>
-        。当扩展拥有某个主机的 host permissions 时，扩展发往该主机的请求会被浏览器视为{' '}
+        。当扩展拥有某个主机的 host permissions
+        时，扩展发往该主机的请求会被浏览器视为{' '}
         <Link href="https://developer.mozilla.org/en-US/docs/Web/Security/Same-origin_policy">
           same-origin
         </Link>{' '}
@@ -412,7 +412,8 @@ const TechnicalOverviewZh = () => {
       </p>
       <p>
         <span className="font-semibold">
-          扩展在任何时候都不会接触您在 icloud.com 登录表单中输入的 Apple ID 邮箱和密码
+          扩展在任何时候都不会接触您在 icloud.com 登录表单中输入的 Apple ID
+          邮箱和密码
         </span>
         。扩展源码已在{' '}
         <Link
@@ -424,8 +425,8 @@ const TechnicalOverviewZh = () => {
         公开。
       </p>
       <p>
-        如果您对该扩展仍有顾虑，您仍然可以直接在浏览器中使用 icloud.com 的 HideMyEmail
-        服务。本扩展只是提供了比 icloud.com 更顺手的使用体验。
+        如果您对该扩展仍有顾虑，您仍然可以直接在浏览器中使用 icloud.com 的
+        HideMyEmail 服务。本扩展只是提供了比 icloud.com 更顺手的使用体验。
       </p>
     </div>
   );
@@ -449,24 +450,21 @@ const getInitialGuideLanguage = (): 'en' | 'zh' => {
 };
 
 const Userguide = () => {
-  const [guideLanguage, setGuideLanguage] =
-    useState<'en' | 'zh'>(getInitialGuideLanguage);
+  const [guideLanguage, setGuideLanguage] = useState<'en' | 'zh'>(
+    getInitialGuideLanguage
+  );
   const isZh = guideLanguage === 'zh';
 
   return (
-    <div className="w-9/12 m-auto mt-3 mb-24">
+    <div className="hme-app max-w-4xl w-11/12 m-auto mt-8 mb-24">
       <TitledComponent
         title="Hide My Email"
         subtitle={isZh ? '快速开始指南' : 'Quickstart guide'}
       >
-        <div className="mb-6 flex justify-end">
-          <div className="inline-flex p-1 bg-white border border-gray-200 rounded-full shadow-[0_4px_16px_rgba(0,0,0,0.06)]">
+        <div className="mb-2 flex justify-end">
+          <div className="hme-segmented">
             <button
-              className={`px-3 py-1.5 text-sm rounded-full font-semibold transition-colors ${
-                !isZh
-                  ? 'bg-blue-600 text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
+              className={!isZh ? 'is-active' : ''}
               onClick={() => setGuideLanguage('en')}
               aria-pressed={!isZh}
               type="button"
@@ -474,11 +472,7 @@ const Userguide = () => {
               English
             </button>
             <button
-              className={`px-3 py-1.5 text-sm rounded-full font-semibold transition-colors ${
-                isZh
-                  ? 'bg-blue-600 text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
+              className={isZh ? 'is-active' : ''}
               onClick={() => setGuideLanguage('zh')}
               aria-pressed={isZh}
               type="button"

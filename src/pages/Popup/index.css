@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '../../ui.css';
 
 /*
   The default border color has changed to `currentcolor` in Tailwind CSS v4,
@@ -30,5 +31,6 @@
 
 html,
 body {
-  width: 420px;
+  width: 440px;
+  min-height: 280px;
 }

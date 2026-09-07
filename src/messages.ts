@@ -1,4 +1,5 @@
 import browser from 'webextension-polyfill';
+import { Store } from './storage';
 
 export enum MessageType {
   Autofill,
@@ -7,7 +8,17 @@ export enum MessageType {
   ReservationRequest,
   ReservationResponse,
   ActiveInputElementWrite,
+  SyncAuth,
 }
+
+export type SyncAuthRequestData = {
+  deauthOnFailure?: boolean;
+};
+
+export type SyncAuthResponseData = {
+  authenticated: boolean;
+  clientState?: Store['clientState'];
+};
 
 export type Message<T> = {
   type: MessageType;

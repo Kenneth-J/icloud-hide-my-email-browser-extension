@@ -9,12 +9,15 @@ import ICloudClient, {
   PremiumMailSettings,
   DEFAULT_SETUP_URL,
   CN_SETUP_URL,
+  authenticateWithExistingCookies,
 } from '../../iCloudClient';
 import {
   ActiveInputElementWriteData,
   Message,
   MessageType,
   ReservationRequestData,
+  SyncAuthRequestData,
+  SyncAuthResponseData,
   sendMessageToTab,
 } from '../../messages';
 import browser from 'webextension-polyfill';
@@ -26,10 +29,10 @@ import {
   SIGNED_IN_CTA_COPY,
   SIGNED_OUT_CTA_COPY,
 } from './constants';
-import { isFirefox } from '../../browserUtils';
+import { isFirefox, isICloudHostname } from '../../browserUtils';
 
 const constructClient = async (): Promise<ICloudClient> => {
-  const clientState = await getBrowserStorageValue('clientState');
+  const clientState = await resolveClientState();
 
   if (clientState === undefined) {
     console.debug('constructClient: Using default setupUrl');
@@ -81,6 +84,102 @@ const performAuthSideEffects = (
   }
 };
 
+const SETUP_AUTH_PATH_RE =
+  /^(https:\/\/setup\.icloud\.com(?:\.cn)?\/setup\/ws\/\d+)\/(?:accountLogin|validate|refreshWebAuth)/i;
+
+const parseSetupUrlFromRequestUrl = (url: string): string | undefined => {
+  try {
+    const { origin, pathname } = new URL(url);
+    return `${origin}${pathname}`.match(SETUP_AUTH_PATH_RE)?.[1];
+  } catch {
+    return undefined;
+  }
+};
+
+const isExtensionInitiatedRequest = (details: {
+  initiator?: string;
+  originUrl?: string;
+}): boolean => {
+  const initiator = `${details.initiator ?? ''} ${details.originUrl ?? ''}`;
+  return (
+    initiator.includes('chrome-extension://') ||
+    initiator.includes('moz-extension://')
+  );
+};
+
+const isSuccessfulStatus = (statusCode: number): boolean =>
+  statusCode >= 200 && statusCode <= 299;
+
+let syncAuthInFlight: Promise<boolean> | undefined;
+
+const syncAuthFromCookies = (options?: {
+  setupUrl?: string;
+  notification?: boolean;
+  deauthOnFailure?: boolean;
+}): Promise<boolean> => {
+  if (syncAuthInFlight) {
+    return syncAuthInFlight;
+  }
+
+  syncAuthInFlight = (async () => {
+    const existing = await getBrowserStorageValue('clientState');
+    const client = await authenticateWithExistingCookies(
+      options?.setupUrl ?? existing?.setupUrl
+    );
+
+    if (client) {
+      performAuthSideEffects(client, {
+        notification: Boolean(options?.notification) && existing === undefined,
+      });
+      return true;
+    }
+
+    if (options?.deauthOnFailure) {
+      performDeauthSideEffects();
+    }
+
+    return false;
+  })().finally(() => {
+    syncAuthInFlight = undefined;
+  });
+
+  return syncAuthInFlight;
+};
+
+const resolveClientState = async (): Promise<Store['clientState']> => {
+  const clientState = await getBrowserStorageValue('clientState');
+  if (clientState !== undefined) {
+    return clientState;
+  }
+
+  await syncAuthFromCookies();
+  return getBrowserStorageValue('clientState');
+};
+
+const constructAuthenticatedClient = async (): Promise<
+  ICloudClient | undefined
+> => {
+  const existing = await resolveClientState();
+  if (existing) {
+    const client = new ICloudClient(existing.setupUrl, existing.webservices);
+    if (await client.isAuthenticated()) {
+      return client;
+    }
+  }
+
+  const recovered = await syncAuthFromCookies();
+  if (!recovered) {
+    return undefined;
+  }
+
+  const clientState = await getBrowserStorageValue('clientState');
+  if (clientState === undefined) {
+    return undefined;
+  }
+
+  return new ICloudClient(clientState.setupUrl, clientState.webservices);
+};
+
 // ===== Message handling =====
 
 browser.runtime.onMessage.addListener(async (uncastedMessage: unknown) => {
@@ -99,18 +198,8 @@ browser.runtime.onMessage.addListener(async (uncastedMessage: unknown) => {
 
         const elementId = message.data;
 
-        const clientState = await getBrowserStorageValue('clientState');
-        if (clientState === undefined) {
-          await deauthCallback();
-          break;
-        }
-
-        const client = new ICloudClient(
-          clientState.setupUrl,
-          clientState.webservices
-        );
-        const isClientAuthenticated = await client.isAuthenticated();
-        if (!isClientAuthenticated) {
+        const client = await constructAuthenticatedClient();
+        if (!client) {
           await deauthCallback();
           break;
         }
@@ -154,9 +243,23 @@ browser.runtime.onMessage.addListener(async (uncastedMessage: unknown) => {
         }
       }
       break;
+    case MessageType.SyncAuth: {
+      const { deauthOnFailure = false } =
+        (message.data as SyncAuthRequestData | undefined) ?? {};
+      const authenticated = await syncAuthFromCookies({
+        notification: true,
+        deauthOnFailure,
+      });
+      return {
+        authenticated,
+        clientState: await getBrowserStorageValue('clientState'),
+      } as SyncAuthResponseData;
+    }
     default:
       break;
   }
+
+  return undefined;
 });
 
 // ===== Context menu =====
@@ -175,11 +278,8 @@ const setupContextMenu = async () => {
       visible: options.autofill.contextMenu,
     },
     async () => {
-      const client = await constructClient();
-      const isAuthenticated = await client.isAuthenticated();
-      if (isAuthenticated) {
-        performAuthSideEffects(client);
-      } else {
+      const isAuthenticated = await syncAuthFromCookies();
+      if (!isAuthenticated) {
         performDeauthSideEffects();
       }
     }
@@ -242,10 +342,8 @@ browser.contextMenus.onClicked.addListener(async (info, tab) => {
   const serializedUrl = info.pageUrl || tab?.url;
   const hostname = serializedUrl ? new URL(serializedUrl).hostname : '';
 
-  const client = await constructClient();
-  const isClientAuthenticated = await client.isAuthenticated();
-
-  if (!isClientAuthenticated) {
+  const client = await constructAuthenticatedClient();
+  if (!client) {
     sendMessageToTab(
       MessageType.ActiveInputElementWrite,
       {
@@ -281,29 +379,35 @@ browser.contextMenus.onClicked.addListener(async (info, tab) => {
 
 // ===== Non-blocking webrequest listeners (used for syncing the authentication state of the user) =====
 
-// The extension needs to be in sync with the icloud.com authentication state of the browser.
-// For example, when the user is authenticated we need to render the context menu item
-// as enabled.
+// Interactive sign-in hits /accountLogin. An already-authenticated visit to
+// icloud.com typically only calls /validate (or /refreshWebAuth). Listen to
+// all of them so the extension can pick up cookies without requiring a logout.
+const ICLOUD_AUTH_REQUEST_URLS = [
+  'https://setup.icloud.com/setup/ws/*/accountLogin*',
+  'https://setup.icloud.com/setup/ws/*/validate*',
+  'https://setup.icloud.com/setup/ws/*/refreshWebAuth*',
+  'https://setup.icloud.com.cn/setup/ws/*/accountLogin*',
+  'https://setup.icloud.com.cn/setup/ws/*/validate*',
+  'https://setup.icloud.com.cn/setup/ws/*/refreshWebAuth*',
+];
+
 browser.webRequest.onResponseStarted.addListener(
   async (details: browser.WebRequest.OnResponseStartedDetailsType) => {
     const { statusCode, url } = details;
-    if (statusCode < 200 && statusCode > 299) {
+    if (!isSuccessfulStatus(statusCode)) {
       console.debug('Request failed', details);
       return;
     }
 
-    const setupUrl = url.split('/accountLogin')[0] as ICloudClient['setupUrl'];
-    const client = new ICloudClient(setupUrl);
-    const isAuthenticated = await client.isAuthenticated();
-    if (isAuthenticated) {
-      performAuthSideEffects(client, { notification: true });
+    if (isExtensionInitiatedRequest(details)) {
+      return;
     }
+
+    const setupUrl = parseSetupUrlFromRequestUrl(url);
+    await syncAuthFromCookies({ setupUrl, notification: true });
   },
   {
-    urls: [
-      `${DEFAULT_SETUP_URL}/accountLogin*`,
-      `${CN_SETUP_URL}/accountLogin*`,
-    ],
+    urls: ICLOUD_AUTH_REQUEST_URLS,
   },
   []
 );
@@ -313,7 +417,7 @@ browser.webRequest.onResponseStarted.addListener(
 browser.webRequest.onResponseStarted.addListener(
   async (details: browser.WebRequest.OnResponseStartedDetailsType) => {
     const { statusCode } = details;
-    if (statusCode < 200 && statusCode > 299) {
+    if (!isSuccessfulStatus(statusCode)) {
       console.debug('Request failed', details);
       return;
     }
@@ -321,10 +425,33 @@ browser.webRequest.onResponseStarted.addListener(
     performDeauthSideEffects();
   },
   {
-    urls: [`${DEFAULT_SETUP_URL}/logout*`, `${CN_SETUP_URL}/logout*`],
+    urls: [
+      'https://setup.icloud.com/setup/ws/*/logout*',
+      'https://setup.icloud.com.cn/setup/ws/*/logout*',
+    ],
   },
   []
 );
+
+browser.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
+  if (changeInfo.status !== 'complete' || !tab.url) {
+    return;
+  }
+
+  try {
+    const { hostname } = new URL(tab.url);
+    if (!isICloudHostname(hostname)) {
+      return;
+    }
+  } catch {
+    return;
+  }
+
+  const setupUrl = tab.url.includes('icloud.com.cn')
+    ? CN_SETUP_URL
+    : DEFAULT_SETUP_URL;
+  syncAuthFromCookies({ setupUrl, notification: true }).catch(console.debug);
+});
 
 // ===== Post installation hooks =====
 
@@ -334,16 +461,24 @@ browser.webRequest.onResponseStarted.addListener(
 browser.runtime.onInstalled.addListener(
   async (details: browser.Runtime.OnInstalledDetailsType) => {
     if (['install', 'update'].includes(details.reason)) {
-      const client = await constructClient();
-      const isAuthenticated = await client.isAuthenticated();
-      if (isAuthenticated) {
-        performAuthSideEffects(client, { notification: true });
-      } else {
-        performDeauthSideEffects();
-      }
+      await syncAuthFromCookies({
+        notification: true,
+        deauthOnFailure: true,
+      });
     }
   }
 );
+
+browser.runtime.onStartup.addListener(() => {
+  syncAuthFromCookies({ notification: true }).catch(console.debug);
+});
+
+void (async () => {
+  const clientState = await getBrowserStorageValue('clientState');
+  if (clientState === undefined) {
+    await syncAuthFromCookies({ notification: true });
+  }
+})();
 
 // Present the user with a getting-started guide.
 browser.runtime.onInstalled.addListener(

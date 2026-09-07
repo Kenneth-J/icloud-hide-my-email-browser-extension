@@ -4,10 +4,11 @@ type ServiceName = 'premiummailsettings';
 
 export const DEFAULT_SETUP_URL = 'https://setup.icloud.com/setup/ws/1';
 export const CN_SETUP_URL = 'https://setup.icloud.com.cn/setup/ws/1';
+export const SETUP_URLS = [DEFAULT_SETUP_URL, CN_SETUP_URL] as const;
 
 class ICloudClient {
   constructor(
-    readonly setupUrl: typeof DEFAULT_SETUP_URL | typeof CN_SETUP_URL,
+    readonly setupUrl: string,
     public webservices?: Record<ServiceName, { url: string; status: string }>
   ) {}
 
@@ -24,6 +25,7 @@ class ICloudClient {
     const response = await fetch(url, {
       method,
       headers,
+      credentials: 'include',
       body: data !== undefined ? JSON.stringify(data) : undefined,
     });
 
@@ -227,6 +229,27 @@ export class PremiumMailSettings {
       );
     }
   }
+}
+
+export async function authenticateWithExistingCookies(
+  preferredSetupUrl?: string
+): Promise<ICloudClient | undefined> {
+  const setupUrls = [
+    ...new Set(
+      [preferredSetupUrl, ...SETUP_URLS].filter(
+        (setupUrl): setupUrl is string => Boolean(setupUrl)
+      )
+    ),
+  ];
+
+  for (const setupUrl of setupUrls) {
+    const client = new ICloudClient(setupUrl);
+    if (await client.isAuthenticated()) {
+      return client;
+    }
+  }
+
+  return undefined;
 }
 
 export default ICloudClient;

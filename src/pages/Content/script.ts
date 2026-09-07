@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid';
 import './index.css';
 import browser from 'webextension-polyfill';
 import { getBrowserStorageValue } from '../../storage';
+import { isICloudHostname } from '../../browserUtils';
 
 const EMAIL_INPUT_QUERY_STRING =
   'input[type="email"], input[name="email"], input[id="email"]';
@@ -64,9 +65,11 @@ const hideLegacyHmeButtonsForInput = (inputElement: HTMLInputElement): void => {
 };
 
 const hideLegacyHmeButtons = (root: ParentNode = document): void => {
-  root.querySelectorAll<HTMLElement>(LEGACY_HME_BUTTON_SELECTOR).forEach((el) => {
-    hideLegacyHmeButtonElement(el);
-  });
+  root
+    .querySelectorAll<HTMLElement>(LEGACY_HME_BUTTON_SELECTOR)
+    .forEach((el) => {
+      hideLegacyHmeButtonElement(el);
+    });
 };
 
 const disableButton = (
@@ -125,7 +128,12 @@ const makeButtonSupport = (
     }
     const rect = inputElement.getBoundingClientRect();
     // 隐藏宽或高极小（或不可见）的蜜罐输入框的图标
-    if (rect.width < 30 || rect.height < 10 || window.getComputedStyle(inputElement).display === 'none' || window.getComputedStyle(inputElement).visibility === 'hidden') {
+    if (
+      rect.width < 30 ||
+      rect.height < 10 ||
+      window.getComputedStyle(inputElement).display === 'none' ||
+      window.getComputedStyle(inputElement).visibility === 'hidden'
+    ) {
       btnElement.style.setProperty('display', 'none', 'important');
     } else {
       btnElement.style.setProperty('display', 'flex', 'important');
@@ -198,7 +206,18 @@ const removeButtonSupport = (
   btnElement.remove();
 };
 
+const notifyBackgroundOfICloudSession = (): void => {
+  if (!isICloudHostname(window.location.hostname)) {
+    return;
+  }
+
+  browser.runtime
+    .sendMessage({ type: MessageType.SyncAuth })
+    .catch(console.debug);
+};
+
 export default async function main(): Promise<void> {
+  notifyBackgroundOfICloudSession();
   hideLegacyHmeButtons();
 
   const emailInputElements = document.querySelectorAll<HTMLInputElement>(
@@ -241,8 +260,8 @@ export default async function main(): Promise<void> {
         );
         addedElements.forEach((el) => {
           hideLegacyHmeButtonsForInput(el);
-          const elementExists = autofillableInputElements.some((item) =>
-            el === item.inputElement
+          const elementExists = autofillableInputElements.some(
+            (item) => el === item.inputElement
           );
           if (!elementExists) {
             autofillableInputElements.push(makeAutofillableInputElement(el));
@@ -259,8 +278,8 @@ export default async function main(): Promise<void> {
           EMAIL_INPUT_QUERY_STRING
         );
         removedElements.forEach((el) => {
-          const foundIndex = autofillableInputElements.findIndex((item) =>
-            el === item.inputElement
+          const foundIndex = autofillableInputElements.findIndex(
+            (item) => el === item.inputElement
           );
           if (foundIndex !== -1) {
             const [{ inputElement, buttonSupport }] =
