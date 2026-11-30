@@ -1,3 +1,4 @@
+import { languages } from '../../languages';
 import React, { InputHTMLAttributes, useState } from 'react';
 import { TitledComponent, Link } from '../../commonComponents';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -6,6 +7,7 @@ import {
   faCheckCircle,
   faWarning,
 } from '@fortawesome/free-solid-svg-icons';
+import { useBrowserStorageState } from '../../hooks';
 import { isFirefox } from '../../browserUtils';
 
 const Notice = (props: {
@@ -432,75 +434,148 @@ const TechnicalOverviewZh = () => {
   );
 };
 
-const getInitialGuideLanguage = (): 'en' | 'zh' => {
-  if (typeof navigator === 'undefined') {
-    return 'en';
-  }
-
-  const candidateLanguages = [
-    ...(navigator.languages || []),
-    navigator.language || '',
-  ];
-
-  const hasChineseLocale = candidateLanguages.some((languageCode) =>
-    languageCode.toLowerCase().startsWith('zh')
-  );
-
-  return hasChineseLocale ? 'zh' : 'en';
-};
+const GermanGuide = () => (
+  <div className="space-y-4">
+    <h3 className="font-bold text-lg">Bei iCloud anmelden</h3>
+    <p>
+      Öffne <Link href="https://icloud.com">icloud.com</Link> in diesem Browser
+      und melde dich mit deinem Apple Account an. Schließe die
+      Zwei-Faktor-Authentifizierung ab. Auf deinem eigenen Gerät kannst du dem
+      Browser vertrauen und angemeldet bleiben.
+    </p>
+    <img src="./icloud-sign-in.webp" alt="Anmeldung bei iCloud im Browser" />
+    {isFirefox && (
+      <Notice title="Firefox-Container" isAlert>
+        Melde dich in einem Tab außerhalb eines Containers an.
+      </Notice>
+    )}
+    <Notice title="Bereits angemeldet?">
+      Öffne die Erweiterung über das Briefumschlag-Symbol. Dort kannst du
+      Adressen erstellen und verwalten.
+    </Notice>
+    <h3 className="font-bold text-lg">Automatisches Ausfüllen ausprobieren</h3>
+    <AutofillableDemoInput
+      label="Über die Schaltfläche im E-Mail-Feld"
+      inputAttributes={{
+        id: 'autofill-by-button',
+        name: 'email',
+        type: 'email',
+        placeholder: 'Klicke in dieses Feld',
+      }}
+    />
+    <AutofillableDemoInput
+      label="Über das Kontextmenü"
+      inputAttributes={{
+        id: 'autofill-by-right-click',
+        type: 'text',
+        placeholder: 'Klicke mit der rechten Maustaste in dieses Feld',
+      }}
+    />
+    <p>
+      In den <Link href="./options.html">Einstellungen</Link> kannst du die
+      Schaltfläche ausschalten. Testadressen kannst du in der Adressverwaltung
+      der Erweiterung deaktivieren und anschließend löschen.
+    </p>
+    <h3 className="font-bold text-lg">Wie funktioniert die Erweiterung?</h3>
+    <p>
+      Die Erweiterung nutzt deine bestehende iCloud-Sitzung für Anfragen an
+      iCloud. Dein Passwort gibst du direkt bei Apple ein. Der{' '}
+      <Link href="https://github.com/imNebula/icloud-hide-my-email-browser-extension">
+        Quellcode ist auf GitHub verfügbar
+      </Link>
+      .
+    </p>
+  </div>
+);
 
 const Userguide = () => {
-  const [guideLanguage, setGuideLanguage] = useState<'en' | 'zh'>(
-    getInitialGuideLanguage
+  const [code, setCode, loading] = useBrowserStorageState(
+    'guideLanguage',
+    undefined
   );
-  const isZh = guideLanguage === 'zh';
+  const index = languages.findIndex((language) => language.code === code);
+  const selected = languages[index];
+  const next = languages[(index + 1) % languages.length];
 
+  React.useEffect(() => {
+    if (selected) document.documentElement.lang = selected.code;
+  }, [selected]);
+
+  if (loading) return null;
+  if (!selected)
+    return (
+      <main className="hme-app max-w-md w-11/12 m-auto mt-8">
+        <TitledComponent
+          title="Hide My Email"
+          subtitle="Sprache wählen · Choose a language · 选择语言"
+        >
+          <div className="grid gap-3">
+            {languages.map((language) => (
+              <button
+                key={language.code}
+                lang={language.code}
+                className="hme-btn hme-btn--ghost"
+                type="button"
+                onClick={() => setCode(language.code)}
+              >
+                <span aria-hidden="true">{language.flag}</span> {language.name}
+              </button>
+            ))}
+          </div>
+        </TitledComponent>
+      </main>
+    );
+
+  const isZh = code === 'zh-CN';
   return (
-    <div className="hme-app max-w-4xl w-11/12 m-auto mt-8 mb-24">
+    <main className="hme-app max-w-4xl w-11/12 m-auto mt-8 mb-24">
       <TitledComponent
         title="Hide My Email"
-        subtitle={isZh ? '快速开始指南' : 'Quickstart guide'}
+        subtitle={
+          code === 'de'
+            ? 'Kurzanleitung'
+            : isZh
+            ? '快速开始指南'
+            : 'Quickstart guide'
+        }
       >
-        <div className="mb-2 flex justify-end">
-          <div className="hme-segmented">
-            <button
-              className={!isZh ? 'is-active' : ''}
-              onClick={() => setGuideLanguage('en')}
-              aria-pressed={!isZh}
-              type="button"
-            >
-              English
-            </button>
-            <button
-              className={isZh ? 'is-active' : ''}
-              onClick={() => setGuideLanguage('zh')}
-              aria-pressed={isZh}
-              type="button"
-            >
-              中文
-            </button>
-          </div>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            className="hme-btn hme-btn--ghost"
+            aria-label={selected.change + ' → ' + next.name}
+            title={selected.change + ' → ' + next.name}
+            onClick={() => setCode(next.code)}
+          >
+            <span aria-hidden="true">{selected.flag}</span> {selected.name}
+          </button>
         </div>
-        <div>
-          <h3 className="font-bold text-lg mb-3">
-            {isZh ? '登录 iCloud' : 'Sign-in to iCloud'}
-          </h3>
-          {isZh ? <SignInInstructionsZh /> : <SignInInstructions />}
-        </div>
-        <div>
-          <h3 className="font-bold text-lg mb-3">
-            {isZh ? '如何使用' : 'How to use?'}
-          </h3>
-          {isZh ? <UsageInstructionsZh /> : <UsageInstructions />}
-        </div>
-        <div>
-          <h3 className="font-bold text-lg mb-3">
-            {isZh ? '进阶说明' : 'Advanced'}
-          </h3>
-          {isZh ? <TechnicalOverviewZh /> : <TechnicalOverview />}
-        </div>
+        {code === 'de' ? (
+          <GermanGuide />
+        ) : (
+          <>
+            <div>
+              <h3 className="font-bold text-lg mb-3">
+                {isZh ? '登录 iCloud' : 'Sign in to iCloud'}
+              </h3>
+              {isZh ? <SignInInstructionsZh /> : <SignInInstructions />}
+            </div>
+            <div>
+              <h3 className="font-bold text-lg mb-3">
+                {isZh ? '如何使用' : 'How to use the extension'}
+              </h3>
+              {isZh ? <UsageInstructionsZh /> : <UsageInstructions />}
+            </div>
+            <div>
+              <h3 className="font-bold text-lg mb-3">
+                {isZh ? '进阶说明' : 'Advanced'}
+              </h3>
+              {isZh ? <TechnicalOverviewZh /> : <TechnicalOverview />}
+            </div>
+          </>
+        )}
       </TitledComponent>
-    </div>
+    </main>
   );
 };
 

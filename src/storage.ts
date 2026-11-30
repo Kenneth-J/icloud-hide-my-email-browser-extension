@@ -12,6 +12,7 @@ export type Options = {
 };
 
 export type Store = {
+  guideLanguage?: 'de' | 'en-US' | 'zh-CN';
   popupState: PopupState;
   iCloudHmeOptions: Options; // TODO: rename key to options
   clientState?: {

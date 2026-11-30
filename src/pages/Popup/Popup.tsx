@@ -1,3 +1,4 @@
+import { languages } from '../../languages';
 import React, {
   useState,
   Dispatch,
@@ -63,9 +64,33 @@ import { isFirefox } from '../../browserUtils';
 
 type TransitionCallback<T extends PopupAction> = (action: T) => void;
 
+const Language = React.createContext<
+  (de: string, en: string, zh: string) => string
+>((de, en) => en);
+
 const SignInInstructions = () => {
+  const t = React.useContext(Language);
   const userguideUrl = browser.runtime.getURL('userguide.html');
 
+  if (t('de', 'en', 'zh') !== 'zh')
+    return (
+      <TitledComponent
+        title="Hide My Email"
+        subtitle={t('Bei iCloud anmelden', 'Sign in to iCloud', '')}
+      >
+        <p>
+          {t(
+            'Melde dich in diesem Browser bei iCloud an und schließe die Zwei-Faktor-Authentifizierung ab.',
+            'Sign in to iCloud in this browser and complete two-factor authentication.',
+            ''
+          )}
+        </p>
+        <Link href="https://icloud.com">iCloud.com</Link>
+        <Link href={userguideUrl}>
+          {t('Einrichtungsanleitung', 'Setup guide', '')}
+        </Link>
+      </TitledComponent>
+    );
   return (
     <TitledComponent title="Hide My Email" subtitle="请先登录到 iCloud 账号">
       <div className="space-y-4">
@@ -160,6 +185,7 @@ const SignInInstructions = () => {
 };
 
 const ReservationResult = (props: { hme: HmeEmail }) => {
+  const t = React.useContext(Language);
   const onCopyToClipboardClick = async () => {
     await navigator.clipboard.writeText(props.hme.hme);
   };
@@ -171,7 +197,8 @@ const ReservationResult = (props: { hme: HmeEmail }) => {
   return (
     <div className="hme-callout hme-callout--success space-y-3" role="alert">
       <p>
-        <strong>{props.hme.hme}</strong> 已被成功保留！
+        <strong>{props.hme.hme}</strong>{' '}
+        {t('wurde reserviert.', 'has been reserved.', '已被成功保留！')}
       </p>
       <div className="grid grid-cols-2 gap-2 w-full">
         <button
@@ -180,7 +207,7 @@ const ReservationResult = (props: { hme: HmeEmail }) => {
           onClick={onCopyToClipboardClick}
         >
           <FontAwesomeIcon icon={faClipboard} />
-          复制
+          {t('Kopieren', 'Copy', '复制')}
         </button>
         <button
           type="button"
@@ -188,7 +215,7 @@ const ReservationResult = (props: { hme: HmeEmail }) => {
           onClick={onAutofillClick}
         >
           <FontAwesomeIcon icon={faCheck} />
-          填充
+          {t('Ausfüllen', 'Autofill', '填充')}
         </button>
       </div>
     </div>
@@ -226,6 +253,7 @@ const SignOutButton = (props: {
   callback: TransitionCallback<'SIGN_OUT'>;
   client: ICloudClient;
 }) => {
+  const t = React.useContext(Language);
   return (
     <FooterButton
       className="w-full"
@@ -236,7 +264,7 @@ const SignOutButton = (props: {
         performDeauthSideEffects();
         props.callback('SIGN_OUT');
       }}
-      label="退出登录"
+      label={t('Abmelden', 'Sign out', '退出登录')}
       icon={faSignOut}
     />
   );
@@ -246,6 +274,7 @@ const HmeGenerator = (props: {
   callback: TransitionCallback<AuthenticatedAction>;
   client: ICloudClient;
 }) => {
+  const t = React.useContext(Language);
   const [hmeEmail, setHmeEmail] = useState<string>();
   const [hmeError, setHmeError] = useState<string>();
 
@@ -351,7 +380,19 @@ const HmeGenerator = (props: {
   return (
     <TitledComponent
       title="Hide My Email"
-      subtitle={tabHost ? `为 ${tabHost} 创建专属隐藏邮箱` : '创建专属隐藏邮箱'}
+      subtitle={
+        tabHost
+          ? t(
+              `Adresse für ${tabHost} erstellen`,
+              `Create an address for ${tabHost}`,
+              `为 ${tabHost} 创建专属隐藏邮箱`
+            )
+          : t(
+              'Neue Adresse erstellen',
+              'Create a private address',
+              '创建专属隐藏邮箱'
+            )
+      }
     >
       <div
         className={`hme-email-card ${
@@ -362,15 +403,25 @@ const HmeGenerator = (props: {
           <button
             className="hme-icon-btn"
             onClick={onEmailRefreshClick}
-            aria-label="刷新邮箱地址"
+            aria-label={t(
+              'Adresse aktualisieren',
+              'Refresh address',
+              '刷新邮箱地址'
+            )}
             type="button"
           >
             <FontAwesomeIcon icon={faRefresh} spin={isEmailRefreshSubmitting} />
           </button>
-          <div className="hme-email-address">{hmeEmail || '正在生成地址'}</div>
+          <div className="hme-email-address">
+            {hmeEmail ||
+              t('Adresse wird erstellt', 'Generating address', '正在生成地址')}
+          </div>
         </div>
         {fwdToEmail !== undefined && (
-          <p className="hme-email-meta">所有邮件将转发至：{fwdToEmail}</p>
+          <p className="hme-email-meta">
+            {t('Weiterleitung an: ', 'Forwarding to: ', '所有邮件将转发至：')}
+            {fwdToEmail}
+          </p>
         )}
         {hmeError && (
           <div className="mt-3">
@@ -388,7 +439,11 @@ const HmeGenerator = (props: {
           >
             <div>
               <label htmlFor="label" className="hme-label">
-                保存应用/网站标签
+                {t(
+                  'App oder Website',
+                  'App or website label',
+                  '保存应用/网站标签'
+                )}
               </label>
               <input
                 id="label"
@@ -402,13 +457,17 @@ const HmeGenerator = (props: {
             </div>
             <div>
               <label htmlFor="note" className="hme-label">
-                添加备忘录（可选）
+                {t('Notiz (optional)', 'Note (optional)', '添加备忘录（可选）')}
               </label>
               <textarea
                 id="note"
                 rows={2}
                 className="hme-textarea"
-                placeholder="写点备注方便以后区分..."
+                placeholder={t(
+                  'Notiz hinzufügen…',
+                  'Add a note…',
+                  '写点备注方便以后区分...'
+                )}
                 value={note || ''}
                 onChange={(e) => setNote(e.target.value)}
                 disabled={isReservationFormDisabled}
@@ -418,7 +477,7 @@ const HmeGenerator = (props: {
               loading={isUseSubmitting}
               disabled={isReservationFormDisabled}
             >
-              立即使用
+              {t('Adresse verwenden', 'Use address', '立即使用')}
             </LoadingButton>
             {reserveError && <ErrorMessage>{reserveError}</ErrorMessage>}
           </form>
@@ -429,7 +488,7 @@ const HmeGenerator = (props: {
         <FooterButton
           onClick={() => props.callback('MANAGE')}
           icon={faList}
-          label="管理地址"
+          label={t('Adressen verwalten', 'Manage addresses', '管理地址')}
           className="w-full"
         />
         <SignOutButton {...props} />
@@ -444,6 +503,7 @@ const HmeDetails = (props: {
   activationCallback: () => void;
   deletionCallback: () => void;
 }) => {
+  const t = React.useContext(Language);
   const [isActivateSubmitting, setIsActivateSubmitting] = useState(false);
   const [isDeleteSubmitting, setIsDeleteSubmitting] = useState(false);
 
@@ -497,11 +557,13 @@ const HmeDetails = (props: {
   return (
     <div className="hme-pane-enter space-y-3">
       <div>
-        <p className="hme-meta-label">生成的匿名邮箱</p>
+        <p className="hme-meta-label">
+          {t('E-Mail-Adresse', 'Email address', '生成的匿名邮箱')}
+        </p>
         <p title={props.hme.hme} className="hme-meta-value">
           {props.hme.isActive || (
             <FontAwesomeIcon
-              title="目前已停用"
+              title={t('Deaktiviert', 'Inactive', '目前已停用')}
               icon={faBan}
               className="hme-list-inactive mr-1"
             />
@@ -510,26 +572,34 @@ const HmeDetails = (props: {
         </p>
       </div>
       <div>
-        <p className="hme-meta-label">网站/应用标签</p>
+        <p className="hme-meta-label">
+          {t('Website oder App', 'Website or app', '网站/应用标签')}
+        </p>
         <p title={props.hme.label} className="hme-meta-value">
           {props.hme.label}
         </p>
       </div>
       <div>
-        <p className="hme-meta-label">邮件转发至</p>
+        <p className="hme-meta-label">
+          {t('Weiterleitung an', 'Forwards to', '邮件转发至')}
+        </p>
         <p title={props.hme.forwardToEmail} className="hme-meta-value">
           {props.hme.forwardToEmail}
         </p>
       </div>
       <div>
-        <p className="hme-meta-label">保留创建时间</p>
+        <p className="hme-meta-label">
+          {t('Erstellt am', 'Created', '保留创建时间')}
+        </p>
         <p className="hme-meta-value">
-          {new Date(props.hme.createTimestamp).toLocaleString()}
+          {new Date(props.hme.createTimestamp).toLocaleString(
+            t('de', 'en-US', 'zh-CN')
+          )}
         </p>
       </div>
       {props.hme.note && (
         <div>
-          <p className="hme-meta-label">补充备注</p>
+          <p className="hme-meta-label">{t('Notiz', 'Note', '补充备注')}</p>
           <p title={props.hme.note} className="hme-meta-value">
             {props.hme.note}
           </p>
@@ -538,7 +608,11 @@ const HmeDetails = (props: {
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="grid grid-cols-3 gap-2">
         <button
-          title="复制到剪贴板"
+          title={t(
+            'In die Zwischenablage kopieren',
+            'Copy to clipboard',
+            '复制到剪贴板'
+          )}
           className="hme-btn hme-btn--ghost hme-btn--block"
           onClick={onCopyClick}
           type="button"
@@ -546,7 +620,11 @@ const HmeDetails = (props: {
           <FontAwesomeIcon icon={faClipboard} />
         </button>
         <button
-          title="自动在网页上填充"
+          title={t(
+            'Auf der Seite ausfüllen',
+            'Autofill on page',
+            '自动在网页上填充'
+          )}
           className="hme-btn hme-btn--ghost hme-btn--block"
           onClick={onAutofillClick}
           type="button"
@@ -554,7 +632,11 @@ const HmeDetails = (props: {
           <FontAwesomeIcon icon={faCheck} />
         </button>
         <LoadingButton
-          title={props.hme.isActive ? '停用此邮箱' : '重新启用'}
+          title={
+            props.hme.isActive
+              ? t('Adresse deaktivieren', 'Deactivate address', '停用此邮箱')
+              : t('Erneut aktivieren', 'Reactivate', '重新启用')
+          }
           variant={props.hme.isActive ? 'danger' : 'ghost'}
           onClick={onActivationClick}
           loading={isActivateSubmitting}
@@ -563,13 +645,18 @@ const HmeDetails = (props: {
         </LoadingButton>
         {!props.hme.isActive && (
           <LoadingButton
-            title="彻底删除此项"
+            title={t(
+              'Adresse endgültig löschen',
+              'Permanently delete address',
+              '彻底删除此项'
+            )}
             variant="danger"
             className="col-span-3"
             onClick={onDeletionClick}
             loading={isDeleteSubmitting}
           >
-            <FontAwesomeIcon icon={faTrashAlt} /> 彻底删除
+            <FontAwesomeIcon icon={faTrashAlt} />{' '}
+            {t('Endgültig löschen', 'Delete permanently', '彻底删除')}
           </LoadingButton>
         )}
       </div>
@@ -597,6 +684,7 @@ const HmeManager = (props: {
   callback: TransitionCallback<AuthenticatedAndManagingAction>;
   client: ICloudClient;
 }) => {
+  const t = React.useContext(Language);
   const [fetchedHmeEmails, setFetchedHmeEmails] = useState<HmeEmail[]>();
   const [hmeEmailsError, setHmeEmailsError] = useState<string>();
   const [isFetching, setIsFetching] = useState(true);
@@ -656,8 +744,16 @@ const HmeManager = (props: {
         <input
           type="search"
           className="hme-input pl-8"
-          placeholder="搜索名称或邮箱地址..."
-          aria-label="在您的保留邮箱清单中搜索"
+          placeholder={t(
+            'Name oder Adresse suchen…',
+            'Search name or address…',
+            '搜索名称或邮箱地址...'
+          )}
+          aria-label={t(
+            'Gespeicherte Adressen durchsuchen',
+            'Search saved addresses',
+            '在您的保留邮箱清单中搜索'
+          )}
           onChange={(e) => {
             setSearchPrompt(e.target.value);
             setSelectedHmeIdx(0);
@@ -677,7 +773,7 @@ const HmeManager = (props: {
         {hme.isActive ? (
           hme.label
         ) : (
-          <div title="目前已停用">
+          <div title={t('Deaktiviert', 'Inactive', '目前已停用')}>
             <FontAwesomeIcon icon={faBan} className="hme-list-inactive mr-1" />
             {hme.label}
           </div>
@@ -687,7 +783,11 @@ const HmeManager = (props: {
 
     const noSearchResult = (
       <div className="hme-empty wrap-break-word">
-        没有找到与 &quot;{searchPrompt}&quot; 相关的邮箱
+        {t(
+          `Keine Treffer für „${searchPrompt}“`,
+          `No matches for “${searchPrompt}”`,
+          `没有找到与 “${searchPrompt}” 相关的邮箱`
+        )}
       </div>
     );
 
@@ -713,7 +813,13 @@ const HmeManager = (props: {
   };
 
   const emptyState = (
-    <div className="hme-empty">云端没有任何可显示的隐藏邮箱记录</div>
+    <div className="hme-empty">
+      {t(
+        'Keine gespeicherten Adressen',
+        'No saved addresses',
+        '云端没有任何可显示的隐藏邮箱记录'
+      )}
+    </div>
   );
 
   const resolveMainChildComponent = (): ReactNode => {
@@ -733,13 +839,20 @@ const HmeManager = (props: {
   };
 
   return (
-    <TitledComponent title="Hide My Email" subtitle="管理您的保留邮箱记录">
+    <TitledComponent
+      title="Hide My Email"
+      subtitle={t(
+        'Gespeicherte Adressen verwalten',
+        'Manage saved addresses',
+        '管理您的保留邮箱记录'
+      )}
+    >
       {resolveMainChildComponent()}
       <div className="grid grid-cols-2 gap-3">
         <FooterButton
           onClick={() => props.callback('GENERATE')}
           icon={faPlus}
-          label="生成新地址"
+          label={t('Neue Adresse', 'New address', '生成新地址')}
           className="w-full"
         />
         <SignOutButton {...props} />
@@ -790,6 +903,16 @@ const transitionToNextStateElement = (
 };
 
 const Popup = () => {
+  const [saved, setLanguage, loadingLanguage] = useBrowserStorageState(
+    'guideLanguage',
+    undefined
+  );
+  const code = saved ?? 'zh-CN';
+  const translate = (de: string, en: string, zh: string) =>
+    code === 'de' ? de : code === 'en-US' ? en : zh;
+  useEffect(() => {
+    document.documentElement.lang = code;
+  }, [code]);
   const [state, setState, isStateLoading] = useBrowserStorageState(
     'popupState',
     PopupState.SignedOut
@@ -827,18 +950,54 @@ const Popup = () => {
     }
   }, [setState, setClientState, clientAuthStateSynced, isClientStateLoading]);
 
+  const content = React.useMemo(
+    () =>
+      isStateLoading ||
+      !clientAuthStateSynced ||
+      (state !== PopupState.SignedOut && clientState === undefined) ? (
+        <Spinner />
+      ) : (
+        transitionToNextStateElement(state, setState, clientState)
+      ),
+    [isStateLoading, clientAuthStateSynced, state, setState, clientState]
+  );
+
+  if (loadingLanguage) return null;
   return (
-    <div className="hme-app min-h-full flex items-center justify-center p-4">
-      <div className="max-w-md w-full">
-        {isStateLoading ||
-        !clientAuthStateSynced ||
-        (state !== PopupState.SignedOut && clientState === undefined) ? (
-          <Spinner />
-        ) : (
-          transitionToNextStateElement(state, setState, clientState)
-        )}
+    <Language.Provider value={translate}>
+      <div className="hme-app min-h-full flex items-center justify-center p-4">
+        <div className="max-w-md w-full">
+          <div
+            role="group"
+            aria-label={translate('Sprache', 'Language', '语言')}
+            className="flex justify-end gap-2 mb-2"
+          >
+            {languages.map((language) => (
+              <button
+                key={language.code}
+                type="button"
+                lang={language.code}
+                aria-label={language.name}
+                title={language.name}
+                aria-pressed={language.code === code}
+                onClick={() => setLanguage(language.code)}
+                style={{
+                  fontSize: '18px',
+                  padding: '2px 6px',
+                  borderBottom:
+                    language.code === code
+                      ? '2px solid #2563eb'
+                      : '2px solid transparent',
+                }}
+              >
+                {language.flag}
+              </button>
+            ))}
+          </div>
+          {content}
+        </div>
       </div>
-    </div>
+    </Language.Provider>
   );
 };
 
