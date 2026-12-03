@@ -4,7 +4,9 @@ import {
   useState,
   SetStateAction,
   useCallback,
+  useRef,
 } from 'react';
+import browser from 'webextension-polyfill';
 import isEqual from 'lodash.isequal';
 import {
   getBrowserStorageValue,
@@ -18,13 +20,17 @@ export function useBrowserStorageState<K extends keyof Store>(
 ): [Store[K], Dispatch<SetStateAction<Store[K]>>, boolean] {
   const [state, setState] = useState(initialValue);
   const [isLoading, setIsLoading] = useState(true);
+  const initialValueRef = useRef(initialValue);
+  initialValueRef.current = initialValue;
 
   useEffect(() => {
+    let cancelled = false;
+
     async function getBrowserStorageState() {
       setIsLoading(true);
       const value = await getBrowserStorageValue(key);
 
-      if (value !== undefined) {
+      if (!cancelled && value !== undefined) {
         setState((prevState) =>
           isEqual(prevState, value) ? prevState : value
         );
@@ -33,7 +39,39 @@ export function useBrowserStorageState<K extends keyof Store>(
 
     getBrowserStorageState()
       .catch(console.error)
-      .finally(() => setIsLoading(false));
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [key]);
+
+  useEffect(() => {
+    const handleStorageChange = (
+      changes: Record<string, browser.Storage.StorageChange>,
+      namespace: string
+    ) => {
+      if (namespace !== 'local' || !(key in changes)) {
+        return;
+      }
+
+      const nextValue = changes[key].newValue as Store[K] | undefined;
+      const resolvedValue =
+        nextValue === undefined ? initialValueRef.current : nextValue;
+
+      setState((prevState) =>
+        isEqual(prevState, resolvedValue) ? prevState : resolvedValue
+      );
+    };
+
+    browser.storage.onChanged.addListener(handleStorageChange);
+    return () => {
+      browser.storage.onChanged.removeListener(handleStorageChange);
+    };
   }, [key]);
 
   const setBrowserStorageState = useCallback(

@@ -1,4 +1,5 @@
 import React, { ButtonHTMLAttributes, DetailedHTMLProps } from 'react';
+import { languages, LanguageCode } from './languages';
 
 const RingSpinner = (props: {
   size: number;
@@ -131,5 +132,44 @@ export const Link = (
     >
       {children}
     </a>
+  );
+};
+
+const LANGUAGE_GROUP_LABELS: Record<LanguageCode, string> = {
+  de: 'Sprache',
+  'en-US': 'Language',
+  'zh-CN': '语言',
+};
+
+export const LanguageSwitcher = (props: {
+  value: LanguageCode;
+  onChange: (code: LanguageCode) => void;
+  compact?: boolean;
+}) => {
+  const { value, onChange, compact = false } = props;
+
+  return (
+    <div
+      role="group"
+      aria-label={LANGUAGE_GROUP_LABELS[value]}
+      className={`hme-segmented ${compact ? 'hme-segmented--compact' : ''}`}
+    >
+      {languages.map((language) => {
+        const isSelected = language.code === value;
+        return (
+          <button
+            key={language.code}
+            type="button"
+            lang={language.code}
+            className={isSelected ? 'is-active' : ''}
+            aria-pressed={isSelected}
+            onClick={() => onChange(language.code)}
+          >
+            <span aria-hidden="true">{language.flag}</span>
+            <span>{language.name}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 };
