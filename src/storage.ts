@@ -1,5 +1,6 @@
 import browser from 'webextension-polyfill';
 import ICloudClient from './iCloudClient';
+import { LanguageCode } from './languages';
 import { PopupState } from './pages/Popup/stateMachine';
 
 export type Autofill = {
@@ -12,6 +13,7 @@ export type Options = {
 };
 
 export type Store = {
+  language?: LanguageCode;
   popupState: PopupState;
   iCloudHmeOptions: Options; // TODO: rename key to options
   clientState?: {

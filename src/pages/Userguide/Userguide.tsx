@@ -1,11 +1,18 @@
-import React, { InputHTMLAttributes, useState } from 'react';
-import { TitledComponent, Link } from '../../commonComponents';
+import React, { InputHTMLAttributes, useEffect, useState } from 'react';
+import { isLanguageCode, LanguageCode, languages } from '../../languages';
+import {
+  LanguageSwitcher,
+  Link,
+  Spinner,
+  TitledComponent,
+} from '../../commonComponents';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faInfoCircle,
   faCheckCircle,
   faWarning,
 } from '@fortawesome/free-solid-svg-icons';
+import { useBrowserStorageState } from '../../hooks';
 import { isFirefox } from '../../browserUtils';
 
 const Notice = (props: {
@@ -104,6 +111,12 @@ const SignInInstructions = () => {
             GitHub
           </Link>
           .
+        </p>
+      </Notice>
+      <Notice title="Avoid signing in with a Passkey" isAlert>
+        <p>
+          Signing in with a Passkey usually prevents the extension from staying
+          signed in reliably. Use the standard sign-in flow instead.
         </p>
       </Notice>
     </div>
@@ -264,7 +277,7 @@ const UsageInstructions = () => {
         for the purposes of trying this out:
         <ol className="list-decimal list-inside">
           <li>Open the extension pop-up (📧 icon)</li>
-          <li>Navigate to the &quot;Manage emails&quot; view</li>
+          <li>Navigate to the &quot;Manage addresses&quot; view</li>
           <li>Select, deactivate, and delete the relevant addresses</li>
         </ol>
       </div>
@@ -319,7 +332,7 @@ const UsageInstructionsZh = () => {
         试用完成后，别忘了清理上面创建的 HideMyEmail 地址：
         <ol className="list-decimal list-inside">
           <li>打开扩展弹窗（📧 图标）</li>
-          <li>进入 &quot;Manage emails&quot; 页面</li>
+          <li>进入“管理地址”页面</li>
           <li>选择相关地址并执行停用、删除</li>
         </ol>
       </div>
@@ -432,75 +445,322 @@ const TechnicalOverviewZh = () => {
   );
 };
 
-const getInitialGuideLanguage = (): 'en' | 'zh' => {
-  if (typeof navigator === 'undefined') {
-    return 'en';
-  }
-
-  const candidateLanguages = [
-    ...(navigator.languages || []),
-    navigator.language || '',
-  ];
-
-  const hasChineseLocale = candidateLanguages.some((languageCode) =>
-    languageCode.toLowerCase().startsWith('zh')
+const SignInInstructionsDe = () => {
+  return (
+    <div className="space-y-4">
+      <div>
+        <p>
+          Um diese Erweiterung einzurichten, melde dich in diesem Browser bei
+          deinem iCloud-Account an. Öffne{' '}
+          <Link
+            href="https://icloud.com"
+            className="font-semibold"
+            aria-label="Zu iCloud.com wechseln"
+          >
+            icloud.com
+          </Link>{' '}
+          und schließe den vollständigen Anmeldevorgang ab, einschließlich{' '}
+          <span className="font-semibold">Zwei-Faktor-Authentifizierung</span>{' '}
+          und <span className="font-semibold">Diesem Browser vertrauen</span>.
+        </p>
+        <div className="text-center">
+          <img
+            src="./icloud-sign-in.webp"
+            alt="Screenshots des Anmeldevorgangs auf icloud.com"
+          />
+        </div>
+        <p>
+          Sobald du angemeldet bist, kann es losgehen. Öffne das
+          Erweiterungs-Popup (📧-Symbol), um eine neue{' '}
+          <span className="font-semibold">HideMyEmail</span>-Adresse zu
+          erstellen! ✨
+        </p>
+      </div>
+      {isFirefox && (
+        <Notice title="Firefox Multi-Account Containers?" isAlert>
+          <p>
+            Die Erweiterung funktioniert nicht, wenn du dich in einem
+            Container-Tab bei icloud.com anmeldest. Melde dich stattdessen in
+            einem <i>Standard</i>-Tab außerhalb eines Containers an. Danach
+            funktioniert die Erweiterung in jedem Tab, egal ob in einem
+            Container oder nicht.
+          </p>
+        </Notice>
+      )}
+      <Notice title="Bereits angemeldet?">
+        <p>
+          Kein weiterer Schritt nötig. Die Erweiterung ist sofort einsatzbereit!
+        </p>
+      </Notice>
+      <Notice title="Muss ich „Angemeldet bleiben“ aktivieren?">
+        <p>
+          Das ist nicht zwingend erforderlich. Du kannst auch wählen, diesem
+          Browser nicht zu vertrauen – die Erweiterung funktioniert trotzdem.
+          Wenn du jedoch angemeldet bleibst, bleibt auch die Erweiterung stabil
+          angemeldet und du musst dich nicht ständig neu anmelden. Deshalb wird{' '}
+          <span className="font-semibold">
+            dringend empfohlen, „Angemeldet bleiben“ zu aktivieren
+          </span>
+          .
+        </p>
+      </Notice>
+      <Notice title="Datenschutzhinweis: Erweiterter Datenschutz">
+        <p>
+          Wenn du den Erweiterten Datenschutz aktiviert hast, kann iCloud.com
+          ohne Gerätefreigabe nicht auf private Daten wie Fotos oder Kontakte
+          zugreifen. Die Erweiterung ist auf{' '}
+          <Link
+            href="https://github.com/imNebula/icloud-hide-my-email-browser-extension"
+            aria-label="Quellcode auf GitHub"
+          >
+            GitHub
+          </Link>{' '}
+          als Open Source verfügbar.
+        </p>
+      </Notice>
+      <Notice title="Nicht mit einem Passkey anmelden" isAlert>
+        <p>
+          Bei einer Anmeldung mit Passkey bleibt die Sitzung der Erweiterung
+          meist nicht dauerhaft bestehen. Nutze stattdessen den regulären
+          Anmeldevorgang.
+        </p>
+      </Notice>
+    </div>
   );
+};
 
-  return hasChineseLocale ? 'zh' : 'en';
+const UsageInstructionsDe = () => {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <p>
+          Im Erweiterungs-Popup (📧-Symbol) findest du eine Oberfläche im Stil
+          der macOS-Systemeinstellungen, mit der du neue HideMyEmail-Adressen
+          erstellen und bestehende verwalten kannst.
+        </p>
+        <p>
+          <span className="font-semibold">
+            In den meisten Fällen musst du das Popup aber gar nicht öffnen
+          </span>
+          . Die Erweiterung erkennt E-Mail-Felder automatisch und bietet an,
+          eine neue Adresse einzufügen. Alternativ kannst du mit der rechten
+          Maustaste in ein beliebiges Textfeld klicken und den Menüpunkt der
+          Erweiterung wählen.
+        </p>
+      </div>
+      <div className="space-y-2">
+        <p>Probiere es hier direkt aus:</p>
+        <div className="w-full max-w-md p-3 border rounded-lg bg-gray-50">
+          <form className="space-y-2">
+            <AutofillableDemoInput
+              label="Automatisches Ausfüllen per Schaltfläche"
+              inputAttributes={{
+                id: 'autofill-by-button',
+                name: 'email',
+                type: 'email',
+                placeholder: 'Klicke (fokussiere) in dieses Feld',
+              }}
+            />
+            <AutofillableDemoInput
+              label="Automatisches Ausfüllen über das Kontextmenü"
+              inputAttributes={{
+                id: 'autofill-by-right-click',
+                type: 'text',
+                placeholder:
+                  'Klicke mit der rechten Maustaste in dieses Feld und wähle den Menüpunkt der Erweiterung',
+              }}
+            />
+          </form>
+        </div>
+      </div>
+      <div>
+        Wenn dich die Schaltfläche im Eingabefeld stört, kannst du sie in den{' '}
+        <Link href="./options.html">Erweiterungseinstellungen</Link>{' '}
+        deaktivieren.
+      </div>
+      <div>
+        Vergiss nicht, die oben zum Testen erstellten HideMyEmail-Adressen
+        wieder zu entfernen:
+        <ol className="list-decimal list-inside">
+          <li>Öffne das Erweiterungs-Popup (📧-Symbol)</li>
+          <li>Wechsle zur Ansicht „Adressen verwalten“</li>
+          <li>Wähle die Testadressen aus, deaktiviere und lösche sie</li>
+        </ol>
+      </div>
+    </div>
+  );
+};
+
+const TechnicalOverviewDe = () => {
+  return (
+    <div className="space-y-2">
+      <p>
+        Wie funktioniert die Erweiterung? Vereinfacht gesagt kommuniziert sie
+        mit den iCloud-APIs, indem sie das Client-Verhalten (also die
+        Netzwerkanfragen) der{' '}
+        <Link href="https://icloud.com" aria-label="Zu iCloud.com wechseln">
+          icloud.com
+        </Link>
+        -Web-App nachbildet. Zur Authentifizierung nutzt sie die
+        icloud.com-Cookies, die nach der oben beschriebenen Anmeldung in deinem
+        Browser gespeichert sind.
+      </p>
+      <p>
+        Wie greift sie auf die icloud.com-Cookies zu? Die Erweiterung besitzt{' '}
+        <Link href="https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/host_permissions">
+          Host-Berechtigungen
+        </Link>{' '}
+        für mehrere Pfade von icloud.com. Dadurch behandelt der Browser Anfragen
+        der Erweiterung an diesen Host als{' '}
+        <Link href="https://developer.mozilla.org/en-US/docs/Web/Security/Same-origin_policy">
+          Same-Origin
+        </Link>
+        -Anfragen und sendet standardmäßig{' '}
+        <Link href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS#requests_with_credentials">
+          Zugangsdaten
+        </Link>{' '}
+        (z. B. Cookies) mit.
+      </p>
+      <p>
+        <span className="font-semibold">
+          Die Erweiterung hat zu keinem Zeitpunkt Zugriff auf die Apple-ID oder
+          das Passwort, das du im Anmeldeformular von icloud.com eingibst
+        </span>
+        . Der Quellcode ist auf{' '}
+        <Link
+          href="https://github.com/imNebula/icloud-hide-my-email-browser-extension"
+          aria-label="Quellcode auf GitHub"
+        >
+          GitHub öffentlich verfügbar
+        </Link>
+        .
+      </p>
+      <p>
+        Wenn du der Erweiterung dennoch nicht vertraust, kannst du HideMyEmail
+        außerhalb von Safari jederzeit direkt über icloud.com im Browser nutzen.
+        Diese Erweiterung bietet lediglich eine komfortablere Bedienung.
+      </p>
+    </div>
+  );
+};
+
+const GUIDE_META: Record<
+  LanguageCode,
+  {
+    subtitle: string;
+    pageTitle: string;
+    signInHeading: string;
+    usageHeading: string;
+    advancedHeading: string;
+    SignIn: React.ComponentType;
+    Usage: React.ComponentType;
+    Technical: React.ComponentType;
+  }
+> = {
+  de: {
+    subtitle: 'Kurzanleitung',
+    pageTitle: 'Hide My Email – Kurzanleitung',
+    signInHeading: 'Bei iCloud anmelden',
+    usageHeading: 'Wie benutzt man die Erweiterung?',
+    advancedHeading: 'Erweitert',
+    SignIn: SignInInstructionsDe,
+    Usage: UsageInstructionsDe,
+    Technical: TechnicalOverviewDe,
+  },
+  'en-US': {
+    subtitle: 'Quickstart guide',
+    pageTitle: 'Hide My Email – Quickstart guide',
+    signInHeading: 'Sign in to iCloud',
+    usageHeading: 'How to use the extension',
+    advancedHeading: 'Advanced',
+    SignIn: SignInInstructions,
+    Usage: UsageInstructions,
+    Technical: TechnicalOverview,
+  },
+  'zh-CN': {
+    subtitle: '快速开始指南',
+    pageTitle: 'Hide My Email – 快速开始指南',
+    signInHeading: '登录 iCloud',
+    usageHeading: '如何使用',
+    advancedHeading: '进阶说明',
+    SignIn: SignInInstructionsZh,
+    Usage: UsageInstructionsZh,
+    Technical: TechnicalOverviewZh,
+  },
 };
 
 const Userguide = () => {
-  const [guideLanguage, setGuideLanguage] = useState<'en' | 'zh'>(
-    getInitialGuideLanguage
-  );
-  const isZh = guideLanguage === 'zh';
+  const [savedLanguage, setLanguage, isLanguageLoading] =
+    useBrowserStorageState('language', undefined);
+  const selected: LanguageCode | undefined = isLanguageCode(savedLanguage)
+    ? savedLanguage
+    : undefined;
+
+  useEffect(() => {
+    if (selected) {
+      document.documentElement.lang = selected;
+      document.title = GUIDE_META[selected].pageTitle;
+    } else {
+      document.title = 'Hide My Email';
+    }
+  }, [selected]);
+
+  if (isLanguageLoading) {
+    return (
+      <main className="hme-app max-w-md w-11/12 m-auto mt-8">
+        <Spinner />
+      </main>
+    );
+  }
+
+  if (!selected) {
+    return (
+      <main className="hme-app max-w-md w-11/12 m-auto mt-8">
+        <TitledComponent
+          title="Hide My Email"
+          subtitle="Sprache wählen · Choose a language · 选择语言"
+        >
+          <div className="grid gap-3">
+            {languages.map((language) => (
+              <button
+                key={language.code}
+                lang={language.code}
+                className="hme-btn hme-btn--ghost"
+                type="button"
+                onClick={() => setLanguage(language.code)}
+              >
+                <span aria-hidden="true">{language.flag}</span> {language.name}
+              </button>
+            ))}
+          </div>
+        </TitledComponent>
+      </main>
+    );
+  }
+
+  const meta = GUIDE_META[selected];
+  const { SignIn, Usage, Technical } = meta;
 
   return (
-    <div className="hme-app max-w-4xl w-11/12 m-auto mt-8 mb-24">
-      <TitledComponent
-        title="Hide My Email"
-        subtitle={isZh ? '快速开始指南' : 'Quickstart guide'}
-      >
-        <div className="mb-2 flex justify-end">
-          <div className="hme-segmented">
-            <button
-              className={!isZh ? 'is-active' : ''}
-              onClick={() => setGuideLanguage('en')}
-              aria-pressed={!isZh}
-              type="button"
-            >
-              English
-            </button>
-            <button
-              className={isZh ? 'is-active' : ''}
-              onClick={() => setGuideLanguage('zh')}
-              aria-pressed={isZh}
-              type="button"
-            >
-              中文
-            </button>
-          </div>
+    <main className="hme-app max-w-4xl w-11/12 m-auto mt-8 mb-24">
+      <TitledComponent title="Hide My Email" subtitle={meta.subtitle}>
+        <div className="flex justify-end">
+          <LanguageSwitcher value={selected} onChange={setLanguage} />
         </div>
         <div>
-          <h3 className="font-bold text-lg mb-3">
-            {isZh ? '登录 iCloud' : 'Sign-in to iCloud'}
-          </h3>
-          {isZh ? <SignInInstructionsZh /> : <SignInInstructions />}
+          <h3 className="font-bold text-lg mb-3">{meta.signInHeading}</h3>
+          <SignIn />
         </div>
         <div>
-          <h3 className="font-bold text-lg mb-3">
-            {isZh ? '如何使用' : 'How to use?'}
-          </h3>
-          {isZh ? <UsageInstructionsZh /> : <UsageInstructions />}
+          <h3 className="font-bold text-lg mb-3">{meta.usageHeading}</h3>
+          <Usage />
         </div>
         <div>
-          <h3 className="font-bold text-lg mb-3">
-            {isZh ? '进阶说明' : 'Advanced'}
-          </h3>
-          {isZh ? <TechnicalOverviewZh /> : <TechnicalOverview />}
+          <h3 className="font-bold text-lg mb-3">{meta.advancedHeading}</h3>
+          <Technical />
         </div>
       </TitledComponent>
-    </div>
+    </main>
   );
 };
 
