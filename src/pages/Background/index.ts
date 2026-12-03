@@ -21,15 +21,10 @@ import {
   sendMessageToTab,
 } from '../../messages';
 import browser from 'webextension-polyfill';
-import {
-  CONTEXT_MENU_ITEM_ID,
-  LOADING_COPY,
-  NOTIFICATION_MESSAGE_COPY,
-  NOTIFICATION_TITLE_COPY,
-  SIGNED_IN_CTA_COPY,
-  SIGNED_OUT_CTA_COPY,
-} from './constants';
+import { CONTEXT_MENU_ITEM_ID, getRuntimeMessages } from './constants';
 import { isFirefox, isICloudHostname } from '../../browserUtils';
+import { resolveLanguage } from '../../languages';
+import { RUNTIME_MESSAGES } from '../../runtimeMessages';
 
 const constructClient = async (): Promise<ICloudClient> => {
   const clientState = await resolveClientState();
@@ -42,19 +37,21 @@ const constructClient = async (): Promise<ICloudClient> => {
   return new ICloudClient(clientState.setupUrl, clientState.webservices);
 };
 
-const performDeauthSideEffects = () => {
+const performDeauthSideEffects = async () => {
   setBrowserStorageValue('popupState', DEFAULT_STORE.popupState);
   setBrowserStorageValue('clientState', DEFAULT_STORE.clientState);
 
+  const copy = await getRuntimeMessages();
+
   browser.contextMenus
     .update(CONTEXT_MENU_ITEM_ID, {
-      title: SIGNED_OUT_CTA_COPY,
+      title: copy.signedOutCta,
       enabled: false,
     })
     .catch(console.debug);
 };
 
-const performAuthSideEffects = (
+const performAuthSideEffects = async (
   client: ICloudClient,
   options: { notification?: boolean } = {}
 ) => {
@@ -65,9 +62,11 @@ const performAuthSideEffects = (
     webservices: client.webservices,
   });
 
+  const copy = await getRuntimeMessages();
+
   browser.contextMenus
     .update(CONTEXT_MENU_ITEM_ID, {
-      title: SIGNED_IN_CTA_COPY,
+      title: copy.signedInCta,
       enabled: true,
     })
     .catch(console.debug);
@@ -76,8 +75,8 @@ const performAuthSideEffects = (
     browser.notifications
       .create({
         type: 'basic',
-        title: NOTIFICATION_TITLE_COPY,
-        message: NOTIFICATION_MESSAGE_COPY,
+        title: copy.notificationTitle,
+        message: copy.notificationMessage,
         iconUrl: 'icon-128.png',
       })
       .catch(console.debug);
@@ -128,14 +127,14 @@ const syncAuthFromCookies = (options?: {
     );
 
     if (client) {
-      performAuthSideEffects(client, {
+      await performAuthSideEffects(client, {
         notification: Boolean(options?.notification) && existing === undefined,
       });
       return true;
     }
 
     if (options?.deauthOnFailure) {
-      performDeauthSideEffects();
+      await performDeauthSideEffects();
     }
 
     return false;
@@ -189,11 +188,12 @@ browser.runtime.onMessage.addListener(async (uncastedMessage: unknown) => {
     case MessageType.GenerateRequest:
       {
         const deauthCallback = async () => {
+          const copy = await getRuntimeMessages();
           await sendMessageToTab(MessageType.GenerateResponse, {
-            error: SIGNED_OUT_CTA_COPY,
+            error: copy.signedOutCta,
             elementId,
           });
-          performDeauthSideEffects();
+          await performDeauthSideEffects();
         };
 
         const elementId = message.data;
@@ -264,26 +264,45 @@ browser.runtime.onMessage.addListener(async (uncastedMessage: unknown) => {
 
 // ===== Context menu =====
 
-const setupContextMenu = async () => {
-  const options =
-    (await getBrowserStorageValue('iCloudHmeOptions')) ||
-    DEFAULT_STORE.iCloudHmeOptions;
+let setupContextMenuInFlight: Promise<void> | undefined;
 
-  browser.contextMenus.create(
-    {
-      id: CONTEXT_MENU_ITEM_ID,
-      title: LOADING_COPY,
-      contexts: ['editable'],
-      enabled: false,
-      visible: options.autofill.contextMenu,
-    },
-    async () => {
-      const isAuthenticated = await syncAuthFromCookies();
-      if (!isAuthenticated) {
-        performDeauthSideEffects();
+const setupContextMenu = async () => {
+  if (setupContextMenuInFlight) {
+    return setupContextMenuInFlight;
+  }
+
+  setupContextMenuInFlight = (async () => {
+    const [options, copy] = await Promise.all([
+      getBrowserStorageValue('iCloudHmeOptions').then(
+        (val) => val || DEFAULT_STORE.iCloudHmeOptions
+      ),
+      getRuntimeMessages(),
+    ]);
+
+    await browser.contextMenus
+      .remove(CONTEXT_MENU_ITEM_ID)
+      .catch(() => undefined);
+
+    browser.contextMenus.create(
+      {
+        id: CONTEXT_MENU_ITEM_ID,
+        title: copy.loadingCopy,
+        contexts: ['editable'],
+        enabled: false,
+        visible: options.autofill.contextMenu,
+      },
+      async () => {
+        const isAuthenticated = await syncAuthFromCookies();
+        if (!isAuthenticated) {
+          await performDeauthSideEffects();
+        }
       }
-    }
-  );
+    );
+  })().finally(() => {
+    setupContextMenuInFlight = undefined;
+  });
+
+  return setupContextMenuInFlight;
 };
 
 // At any given time, there should be 1 created context menu item. We want to prevent
@@ -302,29 +321,36 @@ type OptionsStorageChange = {
     : browser.Storage.StorageChange[K];
 };
 
-// The following callback detects changes in the autofill config of the user
-// and acts accordingly. In particular:
-// * it hides the context menu item when the user un-checks the context menu option.
-// * it makes the context menu item visible when the user checks the context menu option.
+// Detect changes in autofill options or language and keep the context menu in sync.
 browser.storage.onChanged.addListener((changes, namespace) => {
+  if (namespace !== 'local') {
+    return;
+  }
+
   const iCloudHmeOptions = changes['iCloudHmeOptions' as keyof Store];
-  if (namespace !== 'local' || iCloudHmeOptions === undefined) {
-    return;
+  if (iCloudHmeOptions !== undefined) {
+    const { oldValue, newValue } = iCloudHmeOptions as OptionsStorageChange;
+
+    if (oldValue?.autofill.contextMenu !== newValue?.autofill.contextMenu) {
+      browser.contextMenus
+        .update(CONTEXT_MENU_ITEM_ID, {
+          visible: newValue?.autofill.contextMenu,
+        })
+        .catch(console.debug);
+    }
   }
 
-  const { oldValue, newValue } = iCloudHmeOptions as OptionsStorageChange;
-
-  if (oldValue?.autofill.contextMenu === newValue?.autofill.contextMenu) {
-    // No change has been made to the context menu autofilling config.
-    // There is no need to create or remove a context menu item.
-    return;
+  const languageChange = changes['language' as keyof Store];
+  if (languageChange !== undefined) {
+    const copy = RUNTIME_MESSAGES[resolveLanguage(languageChange.newValue)];
+    void getBrowserStorageValue('clientState').then((clientState) => {
+      browser.contextMenus
+        .update(CONTEXT_MENU_ITEM_ID, {
+          title: clientState ? copy.signedInCta : copy.signedOutCta,
+        })
+        .catch(console.debug);
+    });
   }
-
-  browser.contextMenus
-    .update(CONTEXT_MENU_ITEM_ID, {
-      visible: newValue?.autofill.contextMenu,
-    })
-    .catch(console.debug);
 });
 
 // Upon clicking on the context menu item, we generate an email, reserve it, and emit it back to the content script
@@ -333,9 +359,14 @@ browser.contextMenus.onClicked.addListener(async (info, tab) => {
     return;
   }
 
+  const copy = await getRuntimeMessages();
+
   sendMessageToTab(
     MessageType.ActiveInputElementWrite,
-    { text: LOADING_COPY } as ActiveInputElementWriteData,
+    {
+      text: copy.loadingCopy,
+      copyToClipboard: false,
+    } as ActiveInputElementWriteData,
     tab
   );
 
@@ -347,12 +378,12 @@ browser.contextMenus.onClicked.addListener(async (info, tab) => {
     sendMessageToTab(
       MessageType.ActiveInputElementWrite,
       {
-        text: SIGNED_OUT_CTA_COPY,
+        text: copy.signedOutCta,
         copyToClipboard: false,
       } as ActiveInputElementWriteData,
       tab
     );
-    performDeauthSideEffects();
+    await performDeauthSideEffects();
     return;
   }
 
@@ -422,7 +453,7 @@ browser.webRequest.onResponseStarted.addListener(
       return;
     }
 
-    performDeauthSideEffects();
+    await performDeauthSideEffects();
   },
   {
     urls: [
@@ -486,7 +517,7 @@ browser.runtime.onInstalled.addListener(
     const userguideUrl = browser.runtime.getURL('userguide.html');
 
     if (details.reason === 'install') {
-      chrome.tabs.create({ url: userguideUrl }).then(console.debug);
+      browser.tabs.create({ url: userguideUrl }).then(console.debug);
     }
   }
 );

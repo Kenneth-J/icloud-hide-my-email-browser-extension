@@ -1,6 +1,6 @@
 {
   "name": "iCloud Hide My Email",
-  "description": "Use iCloud's Hide My Email service on Chrome.",
+  "description": "Use iCloud's Hide My Email service in your browser.",
   "manifest_version": 3,
   "background": { "service_worker": "background.bundle.js" },
   "action": {
@@ -9,7 +9,7 @@
   },
   "content_scripts": [
     {
-      "matches": ["http://*/*", "https://*/*", "<all_urls>"],
+      "matches": ["http://*/*", "https://*/*"],
       "js": ["contentScript.bundle.js"],
       "css": ["contentScript.css"]
     }

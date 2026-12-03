@@ -17,6 +17,8 @@
     "start": "node utils/webserver.js",
     "start:firefox": "FIREFOX=true node utils/webserver.js",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "rm -rf .test-dist && tsc -p tsconfig.test.json && node --test '.test-dist/tests/**/*.test.js' && rm -rf .test-dist",
     "prettier": "prettier --write '**/*.{js,jsx,ts,tsx,json,css,scss,md,eslintrc}'",
     "prettier:check": "prettier --check '**/*.{js,jsx,ts,tsx,json,css,scss,md,eslintrc}'"
   },

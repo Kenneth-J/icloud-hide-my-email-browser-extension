@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import './Options.css';
 import { useBrowserStorageState } from '../../hooks';
 import ICloudClient, { PremiumMailSettings } from '../../iCloudClient';
@@ -8,32 +8,43 @@ import {
   ErrorMessage,
   TitledComponent,
   Link,
+  LanguageSwitcher,
 } from '../../commonComponents';
 import startCase from 'lodash.startcase';
 import isEqual from 'lodash.isequal';
 import { DEFAULT_STORE } from '../../storage';
 import { MessageType, SyncAuthResponseData } from '../../messages';
 import browser from 'webextension-polyfill';
+import { LanguageCode, resolveLanguage } from '../../languages';
+import { OPTIONS_MESSAGES } from './messages';
 
-const SELECT_FWD_TO_SIGNED_OUT_CTA_COPY =
-  '要选择新的转发邮箱，请先点击扩展图标并按照引导登录您的 iCloud 账号。';
+const OptionsLanguageContext = React.createContext<LanguageCode>('en-US');
+
+const useOptionsMessages = () => {
+  const language = useContext(OptionsLanguageContext);
+  return OPTIONS_MESSAGES[language];
+};
 
 const SelectFwdToForm = () => {
+  const copy = useOptionsMessages();
   const [selectedFwdToEmail, setSelectedFwdToEmail] = useState<string>();
   const [fwdToEmails, setFwdToEmails] = useState<string[]>();
   const [isFetching, setIsFetching] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSignedOut, setIsSignedOut] = useState(false);
   const [listHmeError, setListHmeError] = useState<string>();
   const [updateFwdToError, setUpdateFwdToError] = useState<string>();
+  const [saveSucceeded, setSaveSucceeded] = useState(false);
   const [clientState, setClientState, isClientStateLoading] =
     useBrowserStorageState('clientState', undefined);
 
   useEffect(() => {
     const fetchHmeList = async () => {
       setListHmeError(undefined);
+      setIsSignedOut(false);
       setIsFetching(true);
 
-      let setupUrl = clientState?.setupUrl;
+      const setupUrl = clientState?.setupUrl;
       if (setupUrl === undefined) {
         const result = (await browser.runtime.sendMessage({
           type: MessageType.SyncAuth,
@@ -45,7 +56,7 @@ const SelectFwdToForm = () => {
       }
 
       if (setupUrl === undefined) {
-        setListHmeError(SELECT_FWD_TO_SIGNED_OUT_CTA_COPY);
+        setIsSignedOut(true);
         setIsFetching(false);
         return;
       }
@@ -53,7 +64,7 @@ const SelectFwdToForm = () => {
       const client = new ICloudClient(setupUrl);
       const isClientAuthenticated = await client.isAuthenticated();
       if (!isClientAuthenticated) {
-        setListHmeError(SELECT_FWD_TO_SIGNED_OUT_CTA_COPY);
+        setIsSignedOut(true);
         setIsFetching(false);
         return;
       }
@@ -84,12 +95,15 @@ const SelectFwdToForm = () => {
   ) => {
     event.preventDefault();
     setIsSubmitting(true);
+    setUpdateFwdToError(undefined);
+    setSaveSucceeded(false);
+
     if (clientState === undefined) {
       // Entering this branch of the control flow should not be possible
       // as the client state is validated prior to rendering the form that
       // triggered this event handler.
       console.error('onSelectedFwdToSubmit: clientState is undefined');
-      setUpdateFwdToError(SELECT_FWD_TO_SIGNED_OUT_CTA_COPY);
+      setUpdateFwdToError(copy.signedOutCta);
     } else if (selectedFwdToEmail) {
       try {
         const client = new ICloudClient(
@@ -98,17 +112,22 @@ const SelectFwdToForm = () => {
         );
         const pms = new PremiumMailSettings(client);
         await pms.updateForwardToHme(selectedFwdToEmail);
+        setSaveSucceeded(true);
       } catch (e) {
         setUpdateFwdToError(e.toString());
       }
     } else {
-      setUpdateFwdToError('未选择任何转发邮箱地址。');
+      setUpdateFwdToError(copy.noForwardToSelected);
     }
     setIsSubmitting(false);
   };
 
   if (isFetching) {
     return <Spinner />;
+  }
+
+  if (isSignedOut) {
+    return <ErrorMessage>{copy.signedOutCta}</ErrorMessage>;
   }
 
   if (listHmeError !== undefined) {
@@ -126,53 +145,61 @@ const SelectFwdToForm = () => {
           key={key}
         >
           <input
-            onChange={() => setSelectedFwdToEmail(fwdToEmail)}
+            onChange={() => {
+              setSelectedFwdToEmail(fwdToEmail);
+              setSaveSucceeded(false);
+            }}
             checked={fwdToEmail === selectedFwdToEmail}
             id={`radio-${key}`}
             type="radio"
             disabled={isSubmitting}
-            name={`fwdto-radio-${key}`}
+            name="fwdto-radio"
           />
           <span>{fwdToEmail}</span>
         </label>
       ))}
-      <LoadingButton loading={isSubmitting}>保存更新</LoadingButton>
+      <LoadingButton loading={isSubmitting}>{copy.saveUpdates}</LoadingButton>
+      {saveSucceeded && (
+        <div className="hme-callout hme-callout--success" role="status">
+          {copy.savedConfirmation}
+        </div>
+      )}
       {updateFwdToError && <ErrorMessage>{updateFwdToError}</ErrorMessage>}
     </form>
   );
 };
 
 const Disclaimer = () => {
+  const copy = useOptionsMessages();
+
   return (
     <div className="space-y-2 text-sm text-slate-600 leading-relaxed">
-      <p>此扩展程序由第三方独立开发，并非由 Apple 赞助、授权或直接关联。</p>
+      <p>{copy.disclaimerIndependent}</p>
       <p>
-        原始项目由{' '}
-        <Link href="https://twitter.com/dedoussis">Dimitrios Dedoussis</Link>{' '}
-        独立开发。
+        {copy.disclaimerOriginalBeforeLink}
+        <Link href="https://twitter.com/dedoussis">Dimitrios Dedoussis</Link>
+        {copy.disclaimerOriginalAfterLink}
       </p>
       <p>
-        当前维护仓库请前往{' '}
+        {copy.disclaimerRepoBeforeLink}
         <Link href="https://github.com/imNebula/icloud-hide-my-email-browser-extension">
           GitHub
-        </Link>{' '}
-        查看开源代码。
+        </Link>
+        {copy.disclaimerRepoAfterLink}
       </p>
-      <p>本扩展本身也遵循同样的 MIT 协议开源。</p>
+      <p>{copy.disclaimerLicense}</p>
     </div>
   );
 };
 
 const AutofillForm = () => {
+  const copy = useOptionsMessages();
   const [options, setOptions] = useBrowserStorageState(
     'iCloudHmeOptions',
     DEFAULT_STORE.iCloudHmeOptions
   );
 
-  const autofillLabels: Record<string, string> = {
-    button: '输入框旁显示填充按钮',
-    contextMenu: '右键菜单生成隐藏邮箱',
-  };
+  const autofillLabels: Record<string, string> = copy.autofillLabels;
 
   return (
     <form className="space-y-3">
@@ -202,23 +229,46 @@ const AutofillForm = () => {
 };
 
 const Options = () => {
+  const [savedLanguage, setLanguage, isLanguageLoading] =
+    useBrowserStorageState('language', undefined);
+  const language = resolveLanguage(savedLanguage);
+  const copy = OPTIONS_MESSAGES[language];
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = copy.pageTitle;
+  }, [language, copy.pageTitle]);
+
+  if (isLanguageLoading) {
+    return (
+      <div className="hme-app max-w-3xl w-11/12 m-auto py-8">
+        <Spinner />
+      </div>
+    );
+  }
+
   return (
-    <div className="hme-app max-w-3xl w-11/12 m-auto py-8">
-      <TitledComponent title="Hide My Email" subtitle="扩展设置">
-        <div>
-          <h3 className="font-bold text-lg mb-3">免责声明</h3>
-          <Disclaimer />
-        </div>
-        <div>
-          <h3 className="font-bold text-lg mb-3">邮件转发至以下地址</h3>
-          <SelectFwdToForm />
-        </div>
-        <div>
-          <h3 className="font-bold text-lg mb-3">保留地址并自动填充</h3>
-          <AutofillForm />
-        </div>
-      </TitledComponent>
-    </div>
+    <OptionsLanguageContext.Provider value={language}>
+      <div className="hme-app max-w-3xl w-11/12 m-auto py-8">
+        <TitledComponent title="Hide My Email" subtitle={copy.subtitle}>
+          <div className="flex justify-end">
+            <LanguageSwitcher value={language} onChange={setLanguage} />
+          </div>
+          <div>
+            <h3 className="font-bold text-lg mb-3">{copy.disclaimerHeading}</h3>
+            <Disclaimer />
+          </div>
+          <div>
+            <h3 className="font-bold text-lg mb-3">{copy.forwardToHeading}</h3>
+            <SelectFwdToForm />
+          </div>
+          <div>
+            <h3 className="font-bold text-lg mb-3">{copy.autofillHeading}</h3>
+            <AutofillForm />
+          </div>
+        </TitledComponent>
+      </div>
+    </OptionsLanguageContext.Provider>
   );
 };
 

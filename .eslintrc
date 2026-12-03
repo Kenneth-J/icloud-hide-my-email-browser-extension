@@ -1,6 +1,6 @@
 {
   "root": true,
-  "ignorePatterns": ["build/**"],
+  "ignorePatterns": ["build/**", ".test-dist/**"],
   "extends": ["eslint:recommended"],
   "env": {
     "node": true

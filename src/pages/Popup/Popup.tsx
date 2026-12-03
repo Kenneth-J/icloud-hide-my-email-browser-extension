@@ -4,16 +4,14 @@ import React, {
   useEffect,
   useMemo,
   useContext,
+  useRef,
   ButtonHTMLAttributes,
   DetailedHTMLProps,
   ReactNode,
   ReactElement,
 } from 'react';
-import {
-  getBrowserFallbackLanguage,
-  isLanguageCode,
-  LanguageCode,
-} from '../../languages';
+import { LanguageCode, resolveLanguage } from '../../languages';
+import { RUNTIME_MESSAGES } from '../../runtimeMessages';
 import { POPUP_MESSAGES } from './messages';
 import ICloudClient, {
   PremiumMailSettings,
@@ -36,6 +34,7 @@ import {
   faInfoCircle,
   faExternalLink,
   faQuestionCircle,
+  faPen,
 } from '@fortawesome/free-solid-svg-icons';
 import { faFirefoxBrowser } from '@fortawesome/free-brands-svg-icons';
 import {
@@ -52,7 +51,7 @@ import {
   TitledComponent,
   Link,
 } from '../../commonComponents';
-import { setBrowserStorageValue, Store } from '../../storage';
+import { Store } from '../../storage';
 
 import browser from 'webextension-polyfill';
 import Fuse from 'fuse.js';
@@ -64,10 +63,7 @@ import {
   STATE_MACHINE_TRANSITIONS,
   AuthenticatedAndManagingAction,
 } from './stateMachine';
-import {
-  CONTEXT_MENU_ITEM_ID,
-  SIGNED_OUT_CTA_COPY,
-} from '../Background/constants';
+import { CONTEXT_MENU_ITEM_ID } from '../Background/constants';
 import { isFirefox } from '../../browserUtils';
 
 type TransitionCallback<T extends PopupAction> = (action: T) => void;
@@ -188,12 +184,46 @@ const SignInInstructions = () => {
 
 const ReservationResult = (props: { hme: HmeEmail }) => {
   const { messages } = usePopupLanguage();
+  const [feedback, setFeedback] = useState<'copied' | 'filled'>();
+  const [actionError, setActionError] = useState<string>();
+  const feedbackTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== undefined) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showTemporaryFeedback = (next: 'copied' | 'filled') => {
+    if (feedbackTimerRef.current !== undefined) {
+      window.clearTimeout(feedbackTimerRef.current);
+    }
+    setFeedback(next);
+    feedbackTimerRef.current = window.setTimeout(() => {
+      setFeedback(undefined);
+    }, 1800);
+  };
+
   const onCopyToClipboardClick = async () => {
-    await navigator.clipboard.writeText(props.hme.hme);
+    setActionError(undefined);
+    try {
+      await navigator.clipboard.writeText(props.hme.hme);
+      showTemporaryFeedback('copied');
+    } catch {
+      setActionError(messages.reservation.copyFailed);
+    }
   };
 
   const onAutofillClick = async () => {
-    await sendMessageToTab(MessageType.Autofill, props.hme.hme);
+    setActionError(undefined);
+    try {
+      await sendMessageToTab(MessageType.Autofill, props.hme.hme);
+      showTemporaryFeedback('filled');
+    } catch (e) {
+      setActionError(e.toString());
+    }
   };
 
   return (
@@ -207,8 +237,12 @@ const ReservationResult = (props: { hme: HmeEmail }) => {
           className="hme-btn hme-btn--success hme-btn--block"
           onClick={onCopyToClipboardClick}
         >
-          <FontAwesomeIcon icon={faClipboard} />
-          {messages.reservation.copy}
+          <FontAwesomeIcon
+            icon={feedback === 'copied' ? faCheck : faClipboard}
+          />
+          {feedback === 'copied'
+            ? messages.reservation.copied
+            : messages.reservation.copy}
         </button>
         <button
           type="button"
@@ -216,9 +250,12 @@ const ReservationResult = (props: { hme: HmeEmail }) => {
           onClick={onAutofillClick}
         >
           <FontAwesomeIcon icon={faCheck} />
-          {messages.reservation.autofill}
+          {feedback === 'filled'
+            ? messages.reservation.filled
+            : messages.reservation.autofill}
         </button>
       </div>
+      {actionError && <ErrorMessage>{actionError}</ErrorMessage>}
     </div>
   );
 };
@@ -241,10 +278,10 @@ const FooterButton = (
   );
 };
 
-async function performDeauthSideEffects(): Promise<void> {
+async function performDeauthSideEffects(language: LanguageCode): Promise<void> {
   await browser.contextMenus
     .update(CONTEXT_MENU_ITEM_ID, {
-      title: SIGNED_OUT_CTA_COPY,
+      title: RUNTIME_MESSAGES[language].signedOutCta,
       enabled: false,
     })
     .catch(console.debug);
@@ -253,16 +290,16 @@ async function performDeauthSideEffects(): Promise<void> {
 const SignOutButton = (props: {
   callback: TransitionCallback<'SIGN_OUT'>;
   client: ICloudClient;
+  onClearClientState: () => void;
 }) => {
-  const { messages } = usePopupLanguage();
+  const { language, messages } = usePopupLanguage();
   return (
     <FooterButton
       className="w-full"
       onClick={async () => {
         await props.client.signOut();
-        // TODO: call the react state setter instead
-        setBrowserStorageValue('clientState', undefined);
-        performDeauthSideEffects();
+        props.onClearClientState();
+        performDeauthSideEffects(language);
         props.callback('SIGN_OUT');
       }}
       label={messages.signOut}
@@ -274,6 +311,7 @@ const SignOutButton = (props: {
 const HmeGenerator = (props: {
   callback: TransitionCallback<AuthenticatedAction>;
   client: ICloudClient;
+  onClearClientState: () => void;
 }) => {
   const { messages } = usePopupLanguage();
   const copy = messages.generator;
@@ -479,22 +517,55 @@ const HmeDetails = (props: {
   client: ICloudClient;
   activationCallback: () => void;
   deletionCallback: () => void;
+  metadataUpdateCallback: (label: string, note: string) => void;
 }) => {
   const { language, messages } = usePopupLanguage();
   const copy = messages.details;
   const [isActivateSubmitting, setIsActivateSubmitting] = useState(false);
   const [isDeleteSubmitting, setIsDeleteSubmitting] = useState(false);
-
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSaveSubmitting, setIsSaveSubmitting] = useState(false);
+  const [editLabel, setEditLabel] = useState(props.hme.label);
+  const [editNote, setEditNote] = useState(props.hme.note || '');
+  const [statusFeedback, setStatusFeedback] = useState<string>();
   const [error, setError] = useState<string>();
+  const feedbackTimerRef = useRef<number | undefined>(undefined);
 
-  // Reset the error and the loaders when a new HME prop is passed to this component
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== undefined) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Reset transient state when a different HME item is selected
   useEffect(() => {
     setError(undefined);
+    setStatusFeedback(undefined);
     setIsActivateSubmitting(false);
     setIsDeleteSubmitting(false);
+    setIsConfirmingDelete(false);
+    setIsEditing(false);
+    setIsSaveSubmitting(false);
+    setEditLabel(props.hme.label);
+    setEditNote(props.hme.note || '');
   }, [props.hme]);
 
+  const showFeedback = (text: string) => {
+    if (feedbackTimerRef.current !== undefined) {
+      window.clearTimeout(feedbackTimerRef.current);
+    }
+    setStatusFeedback(text);
+    feedbackTimerRef.current = window.setTimeout(() => {
+      setStatusFeedback(undefined);
+    }, 1800);
+  };
+
   const onActivationClick = async () => {
+    setError(undefined);
+    setIsConfirmingDelete(false);
     setIsActivateSubmitting(true);
     try {
       const pms = new PremiumMailSettings(props.client);
@@ -512,6 +583,7 @@ const HmeDetails = (props: {
   };
 
   const onDeletionClick = async () => {
+    setError(undefined);
     setIsDeleteSubmitting(true);
     try {
       const pms = new PremiumMailSettings(props.client);
@@ -524,12 +596,51 @@ const HmeDetails = (props: {
     }
   };
 
+  const onMetadataSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmedLabel = editLabel.trim();
+    const trimmedNote = editNote.trim();
+    if (!trimmedLabel) {
+      return;
+    }
+
+    setError(undefined);
+    setIsSaveSubmitting(true);
+    try {
+      const pms = new PremiumMailSettings(props.client);
+      await pms.updateHmeMetadata(
+        props.hme.anonymousId,
+        trimmedLabel,
+        trimmedNote || undefined
+      );
+      props.metadataUpdateCallback(trimmedLabel, trimmedNote);
+      setIsEditing(false);
+      showFeedback(copy.savedFeedback);
+    } catch (e) {
+      setError(e.toString());
+    } finally {
+      setIsSaveSubmitting(false);
+    }
+  };
+
   const onCopyClick = async () => {
-    await navigator.clipboard.writeText(props.hme.hme);
+    setError(undefined);
+    try {
+      await navigator.clipboard.writeText(props.hme.hme);
+      showFeedback(copy.copiedFeedback);
+    } catch {
+      setError(copy.copyFailed);
+    }
   };
 
   const onAutofillClick = async () => {
-    await sendMessageToTab(MessageType.Autofill, props.hme.hme);
+    setError(undefined);
+    try {
+      await sendMessageToTab(MessageType.Autofill, props.hme.hme);
+      showFeedback(copy.filledFeedback);
+    } catch (e) {
+      setError(e.toString());
+    }
   };
 
   const activationTitle = props.hme.isActive
@@ -551,73 +662,181 @@ const HmeDetails = (props: {
           {props.hme.hme}
         </p>
       </div>
-      <div>
-        <p className="hme-meta-label">{copy.labelField}</p>
-        <p title={props.hme.label} className="hme-meta-value">
-          {props.hme.label}
-        </p>
-      </div>
-      <div>
-        <p className="hme-meta-label">{copy.forwardsTo}</p>
-        <p title={props.hme.forwardToEmail} className="hme-meta-value">
-          {props.hme.forwardToEmail}
-        </p>
-      </div>
-      <div>
-        <p className="hme-meta-label">{copy.createdAt}</p>
-        <p className="hme-meta-value">
-          {new Date(props.hme.createTimestamp).toLocaleString(language)}
-        </p>
-      </div>
-      {props.hme.note && (
-        <div>
-          <p className="hme-meta-label">{copy.note}</p>
-          <p title={props.hme.note} className="hme-meta-value">
-            {props.hme.note}
-          </p>
+      {isEditing ? (
+        <form className="space-y-2" onSubmit={onMetadataSubmit}>
+          <div>
+            <label
+              htmlFor="edit-hme-label"
+              className="hme-meta-label block mb-1"
+            >
+              {copy.labelField}
+            </label>
+            <input
+              id="edit-hme-label"
+              className="hme-input"
+              required
+              value={editLabel}
+              onChange={(e) => setEditLabel(e.target.value)}
+              disabled={isSaveSubmitting}
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="edit-hme-note"
+              className="hme-meta-label block mb-1"
+            >
+              {copy.note}
+            </label>
+            <textarea
+              id="edit-hme-note"
+              rows={2}
+              className="hme-textarea"
+              placeholder={copy.notePlaceholder}
+              value={editNote}
+              onChange={(e) => setEditNote(e.target.value)}
+              disabled={isSaveSubmitting}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <LoadingButton
+              loading={isSaveSubmitting}
+              disabled={isSaveSubmitting}
+            >
+              {copy.saveButton}
+            </LoadingButton>
+            <button
+              type="button"
+              className="hme-btn hme-btn--ghost hme-btn--block"
+              disabled={isSaveSubmitting}
+              onClick={() => {
+                setIsEditing(false);
+                setEditLabel(props.hme.label);
+                setEditNote(props.hme.note || '');
+                setError(undefined);
+              }}
+            >
+              {copy.cancelButton}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <div>
+            <p className="hme-meta-label">{copy.labelField}</p>
+            <p title={props.hme.label} className="hme-meta-value">
+              {props.hme.label}
+            </p>
+          </div>
+          <div>
+            <p className="hme-meta-label">{copy.forwardsTo}</p>
+            <p title={props.hme.forwardToEmail} className="hme-meta-value">
+              {props.hme.forwardToEmail}
+            </p>
+          </div>
+          <div>
+            <p className="hme-meta-label">{copy.createdAt}</p>
+            <p className="hme-meta-value">
+              {new Date(props.hme.createTimestamp).toLocaleString(language)}
+            </p>
+          </div>
+          {props.hme.note && (
+            <div>
+              <p className="hme-meta-label">{copy.note}</p>
+              <p title={props.hme.note} className="hme-meta-value">
+                {props.hme.note}
+              </p>
+            </div>
+          )}
+        </>
+      )}
+      {statusFeedback && (
+        <div
+          className="hme-callout hme-callout--success py-1.5 px-2.5 text-xs"
+          role="status"
+        >
+          <FontAwesomeIcon icon={faCheck} className="mt-0.5" />
+          <span>{statusFeedback}</span>
         </div>
       )}
       {error && <ErrorMessage>{error}</ErrorMessage>}
-      <div className="grid grid-cols-3 gap-2">
-        <button
-          title={copy.copyTitle}
-          aria-label={copy.copyTitle}
-          className="hme-btn hme-btn--ghost hme-btn--block"
-          onClick={onCopyClick}
-          type="button"
-        >
-          <FontAwesomeIcon icon={faClipboard} />
-        </button>
-        <button
-          title={copy.autofillTitle}
-          aria-label={copy.autofillTitle}
-          className="hme-btn hme-btn--ghost hme-btn--block"
-          onClick={onAutofillClick}
-          type="button"
-        >
-          <FontAwesomeIcon icon={faCheck} />
-        </button>
-        <LoadingButton
-          title={activationTitle}
-          aria-label={activationTitle}
-          variant={props.hme.isActive ? 'danger' : 'ghost'}
-          onClick={onActivationClick}
-          loading={isActivateSubmitting}
-        >
-          <FontAwesomeIcon icon={props.hme.isActive ? faBan : faRefresh} />
-        </LoadingButton>
-        {!props.hme.isActive && (
-          <LoadingButton
-            title={copy.deleteTitle}
-            variant="danger"
-            className="col-span-3"
-            onClick={onDeletionClick}
-            loading={isDeleteSubmitting}
-          >
-            <FontAwesomeIcon icon={faTrashAlt} /> {copy.deleteButton}
-          </LoadingButton>
-        )}
-      </div>
+      {!isEditing && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-4 gap-2">
+            <button
+              title={copy.copyTitle}
+              aria-label={copy.copyTitle}
+              className="hme-btn hme-btn--ghost hme-btn--block"
+              onClick={onCopyClick}
+              type="button"
+            >
+              <FontAwesomeIcon icon={faClipboard} />
+            </button>
+            <button
+              title={copy.autofillTitle}
+              aria-label={copy.autofillTitle}
+              className="hme-btn hme-btn--ghost hme-btn--block"
+              onClick={onAutofillClick}
+              type="button"
+            >
+              <FontAwesomeIcon icon={faCheck} />
+            </button>
+            <button
+              title={copy.editTitle}
+              aria-label={copy.editTitle}
+              className="hme-btn hme-btn--ghost hme-btn--block"
+              onClick={() => {
+                setIsEditing(true);
+                setIsConfirmingDelete(false);
+                setError(undefined);
+              }}
+              type="button"
+            >
+              <FontAwesomeIcon icon={faPen} />
+            </button>
+            <LoadingButton
+              title={activationTitle}
+              aria-label={activationTitle}
+              variant={props.hme.isActive ? 'danger' : 'ghost'}
+              onClick={onActivationClick}
+              loading={isActivateSubmitting}
+            >
+              <FontAwesomeIcon icon={props.hme.isActive ? faBan : faRefresh} />
+            </LoadingButton>
+          </div>
+          {!props.hme.isActive &&
+            (isConfirmingDelete ? (
+              <div className="hme-callout hme-callout--warn flex-col space-y-2">
+                <p className="text-xs">{copy.confirmDeletePrompt}</p>
+                <div className="grid grid-cols-2 gap-2 w-full">
+                  <LoadingButton
+                    variant="danger"
+                    onClick={onDeletionClick}
+                    loading={isDeleteSubmitting}
+                  >
+                    {copy.confirmDeleteButton}
+                  </LoadingButton>
+                  <button
+                    type="button"
+                    className="hme-btn hme-btn--ghost hme-btn--block"
+                    disabled={isDeleteSubmitting}
+                    onClick={() => setIsConfirmingDelete(false)}
+                  >
+                    {copy.cancelButton}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                title={copy.deleteTitle}
+                className="hme-btn hme-btn--danger hme-btn--block"
+                onClick={() => setIsConfirmingDelete(true)}
+              >
+                <FontAwesomeIcon icon={faTrashAlt} /> {copy.deleteButton}
+              </button>
+            ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -641,6 +860,7 @@ const searchHmeEmails = (
 const HmeManager = (props: {
   callback: TransitionCallback<AuthenticatedAndManagingAction>;
   client: ICloudClient;
+  onClearClientState: () => void;
 }) => {
   const { messages } = usePopupLanguage();
   const copy = messages.manager;
@@ -685,15 +905,27 @@ const HmeManager = (props: {
     );
   };
 
+  const metadataUpdateCallbackFactory =
+    (hmeEmail: HmeEmail) => (label: string, note: string) => {
+      const updatedHmeEmail = { ...hmeEmail, label, note };
+      setFetchedHmeEmails((prevFetchedHmeEmails) =>
+        prevFetchedHmeEmails?.map((item) =>
+          item.anonymousId === hmeEmail.anonymousId ? updatedHmeEmail : item
+        )
+      );
+    };
+
   const hmeListGrid = (fetchedHmeEmails: HmeEmail[]) => {
     const hmeEmails =
       searchHmeEmails(searchPrompt || '', fetchedHmeEmails) || fetchedHmeEmails;
 
-    if (selectedHmeIdx >= hmeEmails.length) {
-      setSelectedHmeIdx(hmeEmails.length - 1);
-    }
+    const clampedSelectedIdx =
+      hmeEmails.length > 0
+        ? Math.min(Math.max(selectedHmeIdx, 0), hmeEmails.length - 1)
+        : -1;
 
-    const selectedHmeEmail = hmeEmails[selectedHmeIdx];
+    const selectedHmeEmail =
+      clampedSelectedIdx >= 0 ? hmeEmails[clampedSelectedIdx] : undefined;
 
     const searchBox = (
       <div className="hme-search relative">
@@ -715,10 +947,12 @@ const HmeManager = (props: {
 
     const labelList = hmeEmails.map((hme, idx) => (
       <button
-        key={idx}
-        aria-current={selectedHmeIdx === idx}
+        key={hme.anonymousId}
+        aria-current={clampedSelectedIdx === idx}
         type="button"
-        className={`hme-list-item ${idx === selectedHmeIdx ? 'is-active' : ''}`}
+        className={`hme-list-item ${
+          idx === clampedSelectedIdx ? 'is-active' : ''
+        }`}
         onClick={() => setSelectedHmeIdx(idx)}
       >
         {hme.isActive ? (
@@ -752,6 +986,9 @@ const HmeManager = (props: {
               hme={selectedHmeEmail}
               activationCallback={activationCallbackFactory(selectedHmeEmail)}
               deletionCallback={deletionCallbackFactory(selectedHmeEmail)}
+              metadataUpdateCallback={metadataUpdateCallbackFactory(
+                selectedHmeEmail
+              )}
             />
           )}
         </div>
@@ -814,7 +1051,8 @@ const requireClient = (client: ICloudClient | undefined): ICloudClient => {
 const transitionToNextStateElement = (
   state: PopupState,
   setState: Dispatch<PopupState>,
-  client: ICloudClient | undefined
+  client: ICloudClient | undefined,
+  onClearClientState: () => void
 ): ReactElement => {
   switch (state) {
     case PopupState.SignedOut: {
@@ -824,13 +1062,23 @@ const transitionToNextStateElement = (
       const callback = (action: AuthenticatedAction) =>
         setState(STATE_MACHINE_TRANSITIONS[state][action]);
       return (
-        <HmeGenerator callback={callback} client={requireClient(client)} />
+        <HmeGenerator
+          callback={callback}
+          client={requireClient(client)}
+          onClearClientState={onClearClientState}
+        />
       );
     }
     case PopupState.AuthenticatedAndManaging: {
       const callback = (action: AuthenticatedAndManagingAction) =>
         setState(STATE_MACHINE_TRANSITIONS[state][action]);
-      return <HmeManager callback={callback} client={requireClient(client)} />;
+      return (
+        <HmeManager
+          callback={callback}
+          client={requireClient(client)}
+          onClearClientState={onClearClientState}
+        />
+      );
     }
     default: {
       const exhaustivenessCheck: never = state;
@@ -842,10 +1090,10 @@ const transitionToNextStateElement = (
 const Popup = () => {
   const [savedLanguage, setLanguage, isLanguageLoading] =
     useBrowserStorageState('language', undefined);
-  const fallbackLanguage = useMemo(() => getBrowserFallbackLanguage(), []);
-  const language: LanguageCode = isLanguageCode(savedLanguage)
-    ? savedLanguage
-    : fallbackLanguage;
+  const language: LanguageCode = useMemo(
+    () => resolveLanguage(savedLanguage),
+    [savedLanguage]
+  );
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -865,6 +1113,11 @@ const Popup = () => {
     [clientState]
   );
 
+  const clearClientState = React.useCallback(
+    () => setClientState(undefined),
+    [setClientState]
+  );
+
   useEffect(() => {
     const syncClientAuthState = async () => {
       const result = (await browser.runtime.sendMessage({
@@ -882,16 +1135,23 @@ const Popup = () => {
       } else {
         setState(PopupState.SignedOut);
         setClientState(undefined);
-        performDeauthSideEffects();
+        performDeauthSideEffects(language);
       }
 
       setClientAuthStateSynced(true);
     };
 
-    if (!isClientStateLoading && !clientAuthStateSynced) {
+    if (!isClientStateLoading && !isLanguageLoading && !clientAuthStateSynced) {
       syncClientAuthState();
     }
-  }, [setState, setClientState, clientAuthStateSynced, isClientStateLoading]);
+  }, [
+    setState,
+    setClientState,
+    clientAuthStateSynced,
+    isClientStateLoading,
+    isLanguageLoading,
+    language,
+  ]);
 
   const isLoading =
     isLanguageLoading ||
@@ -915,7 +1175,12 @@ const Popup = () => {
           {isLoading ? (
             <Spinner />
           ) : (
-            transitionToNextStateElement(state, setState, client)
+            transitionToNextStateElement(
+              state,
+              setState,
+              client,
+              clearClientState
+            )
           )}
         </div>
       </div>

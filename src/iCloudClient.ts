@@ -176,7 +176,9 @@ export class PremiumMailSettings {
     )) as PremiumMailSettingsResponse;
 
     if (!response.success) {
-      throw new UpdateHmeMetadataException('Failed to update HME metadata');
+      throw new UpdateHmeMetadataException(
+        response.error?.errorMessage || 'Failed to update HME metadata'
+      );
     }
   }
 
@@ -188,7 +190,9 @@ export class PremiumMailSettings {
     )) as PremiumMailSettingsResponse;
 
     if (!response.success) {
-      throw new DeactivateHmeException('Failed to deactivate HME');
+      throw new DeactivateHmeException(
+        response.error?.errorMessage || 'Failed to deactivate HME'
+      );
     }
   }
 
@@ -200,7 +204,9 @@ export class PremiumMailSettings {
     )) as PremiumMailSettingsResponse;
 
     if (!response.success) {
-      throw new ReactivateHmeException('Failed to reactivate HME');
+      throw new ReactivateHmeException(
+        response.error?.errorMessage || 'Failed to reactivate HME'
+      );
     }
   }
 
@@ -212,7 +218,9 @@ export class PremiumMailSettings {
     )) as PremiumMailSettingsResponse;
 
     if (!response.success) {
-      throw new DeleteHmeException('Failed to delete HME');
+      throw new DeleteHmeException(
+        response.error?.errorMessage || 'Failed to delete HME'
+      );
     }
   }
 
@@ -225,7 +233,7 @@ export class PremiumMailSettings {
 
     if (!response.success) {
       throw new UpdateFwdToHmeException(
-        'Failed to update the Forward To email.'
+        response.error?.errorMessage || 'Failed to update the Forward To email.'
       );
     }
   }

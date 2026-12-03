@@ -13,6 +13,9 @@ const languageCodes = new Set<string>(
 export const isLanguageCode = (value: unknown): value is LanguageCode =>
   typeof value === 'string' && languageCodes.has(value);
 
+export const resolveLanguage = (value: unknown): LanguageCode =>
+  isLanguageCode(value) ? value : getBrowserFallbackLanguage();
+
 export const getBrowserFallbackLanguage = (): LanguageCode => {
   if (typeof navigator === 'undefined') {
     return 'en-US';

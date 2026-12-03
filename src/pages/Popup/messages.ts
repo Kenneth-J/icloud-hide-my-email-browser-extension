@@ -39,7 +39,10 @@ export type PopupMessages = {
   reservation: {
     reservedSuffix: string;
     copy: string;
+    copied: string;
     autofill: string;
+    filled: string;
+    copyFailed: string;
   };
   signOut: string;
   generator: {
@@ -61,12 +64,22 @@ export type PopupMessages = {
     forwardsTo: string;
     createdAt: string;
     note: string;
+    notePlaceholder: string;
     copyTitle: string;
     autofillTitle: string;
+    editTitle: string;
     deactivateTitle: string;
     reactivateTitle: string;
     deleteTitle: string;
     deleteButton: string;
+    confirmDeletePrompt: string;
+    confirmDeleteButton: string;
+    saveButton: string;
+    cancelButton: string;
+    copiedFeedback: string;
+    filledFeedback: string;
+    savedFeedback: string;
+    copyFailed: string;
   };
   manager: {
     subtitle: string;
@@ -124,7 +137,10 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
     reservation: {
       reservedSuffix: 'wurde reserviert.',
       copy: 'Kopieren',
+      copied: 'Kopiert',
       autofill: 'Ausfüllen',
+      filled: 'Ausgefüllt',
+      copyFailed: 'Kopieren in die Zwischenablage fehlgeschlagen.',
     },
     signOut: 'Abmelden',
     generator: {
@@ -146,12 +162,23 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
       forwardsTo: 'Weiterleitung an',
       createdAt: 'Erstellt am',
       note: 'Notiz',
+      notePlaceholder: 'Notiz hinzufügen…',
       copyTitle: 'In die Zwischenablage kopieren',
       autofillTitle: 'Auf der Seite ausfüllen',
+      editTitle: 'Label oder Notiz bearbeiten',
       deactivateTitle: 'Adresse deaktivieren',
       reactivateTitle: 'Erneut aktivieren',
       deleteTitle: 'Adresse endgültig löschen',
       deleteButton: 'Endgültig löschen',
+      confirmDeletePrompt:
+        'Diese Adresse unwiderruflich löschen? Sie kann danach nicht wiederhergestellt werden.',
+      confirmDeleteButton: 'Löschen bestätigen',
+      saveButton: 'Speichern',
+      cancelButton: 'Abbrechen',
+      copiedFeedback: 'In die Zwischenablage kopiert',
+      filledFeedback: 'Auf der Seite ausgefüllt',
+      savedFeedback: 'Änderungen gespeichert',
+      copyFailed: 'Kopieren in die Zwischenablage fehlgeschlagen.',
     },
     manager: {
       subtitle: 'Gespeicherte Adressen verwalten',
@@ -207,7 +234,10 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
     reservation: {
       reservedSuffix: 'has been reserved.',
       copy: 'Copy',
+      copied: 'Copied',
       autofill: 'Autofill',
+      filled: 'Filled',
+      copyFailed: 'Could not copy to clipboard.',
     },
     signOut: 'Sign out',
     generator: {
@@ -229,12 +259,23 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
       forwardsTo: 'Forwards to',
       createdAt: 'Created',
       note: 'Note',
+      notePlaceholder: 'Add a note…',
       copyTitle: 'Copy to clipboard',
       autofillTitle: 'Autofill on page',
+      editTitle: 'Edit label or note',
       deactivateTitle: 'Deactivate address',
       reactivateTitle: 'Reactivate',
       deleteTitle: 'Permanently delete address',
       deleteButton: 'Delete permanently',
+      confirmDeletePrompt:
+        'Permanently delete this address? This cannot be undone.',
+      confirmDeleteButton: 'Confirm delete',
+      saveButton: 'Save',
+      cancelButton: 'Cancel',
+      copiedFeedback: 'Copied to clipboard',
+      filledFeedback: 'Autofilled on page',
+      savedFeedback: 'Changes saved',
+      copyFailed: 'Could not copy to clipboard.',
     },
     manager: {
       subtitle: 'Manage saved addresses',
@@ -287,7 +328,10 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
     reservation: {
       reservedSuffix: '已被成功保留！',
       copy: '复制',
+      copied: '已复制',
       autofill: '填充',
+      filled: '已填充',
+      copyFailed: '复制到剪贴板失败。',
     },
     signOut: '退出登录',
     generator: {
@@ -309,12 +353,22 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
       forwardsTo: '邮件转发至',
       createdAt: '保留创建时间',
       note: '补充备注',
+      notePlaceholder: '写点备注方便以后区分...',
       copyTitle: '复制到剪贴板',
       autofillTitle: '自动在网页上填充',
+      editTitle: '编辑标签或备注',
       deactivateTitle: '停用此邮箱',
       reactivateTitle: '重新启用',
       deleteTitle: '彻底删除此项',
       deleteButton: '彻底删除',
+      confirmDeletePrompt: '确定要彻底删除此地址吗？删除后无法恢复。',
+      confirmDeleteButton: '确认删除',
+      saveButton: '保存',
+      cancelButton: '取消',
+      copiedFeedback: '已复制到剪贴板',
+      filledFeedback: '已在网页上填充',
+      savedFeedback: '已保存修改',
+      copyFailed: '复制到剪贴板失败。',
     },
     manager: {
       subtitle: '管理您的保留邮箱记录',
