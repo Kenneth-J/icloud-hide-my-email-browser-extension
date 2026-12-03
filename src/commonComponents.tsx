@@ -1,5 +1,7 @@
 import React, { ButtonHTMLAttributes, DetailedHTMLProps } from 'react';
-import { languages, LanguageCode } from './languages';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faChevronDown, faGlobe } from '@fortawesome/free-solid-svg-icons';
+import { isLanguageCode, languages, LanguageCode } from './languages';
 
 const RingSpinner = (props: {
   size: number;
@@ -136,9 +138,14 @@ export const Link = (
 };
 
 const LANGUAGE_GROUP_LABELS: Record<LanguageCode, string> = {
-  de: 'Sprache',
   'en-US': 'Language',
   'zh-CN': '语言',
+  'zh-TW': '語言',
+  ja: '言語',
+  ko: '언어',
+  de: 'Sprache',
+  fr: 'Langue',
+  es: 'Idioma',
 };
 
 export const LanguageSwitcher = (props: {
@@ -150,26 +157,37 @@ export const LanguageSwitcher = (props: {
 
   return (
     <div
-      role="group"
-      aria-label={LANGUAGE_GROUP_LABELS[value]}
-      className={`hme-segmented ${compact ? 'hme-segmented--compact' : ''}`}
+      className={`hme-lang-select ${compact ? 'hme-lang-select--compact' : ''}`}
     >
-      {languages.map((language) => {
-        const isSelected = language.code === value;
-        return (
-          <button
+      <FontAwesomeIcon
+        icon={faGlobe}
+        className="hme-lang-select-icon"
+        aria-hidden="true"
+      />
+      <select
+        aria-label={LANGUAGE_GROUP_LABELS[value]}
+        value={value}
+        onChange={(e) => {
+          if (isLanguageCode(e.target.value)) {
+            onChange(e.target.value);
+          }
+        }}
+      >
+        {languages.map((language) => (
+          <option
             key={language.code}
-            type="button"
+            value={language.code}
             lang={language.code}
-            className={isSelected ? 'is-active' : ''}
-            aria-pressed={isSelected}
-            onClick={() => onChange(language.code)}
           >
-            <span aria-hidden="true">{language.flag}</span>
-            <span>{language.name}</span>
-          </button>
-        );
-      })}
+            {language.flag} {language.name}
+          </option>
+        ))}
+      </select>
+      <FontAwesomeIcon
+        icon={faChevronDown}
+        className="hme-lang-select-chevron"
+        aria-hidden="true"
+      />
     </div>
   );
 };

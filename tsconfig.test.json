@@ -14,6 +14,7 @@
     "src/iCloudClient.ts",
     "src/pages/Popup/stateMachine.ts",
     "src/pages/Popup/messages.ts",
-    "src/pages/Options/messages.ts"
+    "src/pages/Options/messages.ts",
+    "src/pages/Userguide/messages.ts"
   ]
 }
