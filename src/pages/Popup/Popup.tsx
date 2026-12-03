@@ -68,20 +68,41 @@ import { isFirefox } from '../../browserUtils';
 
 type TransitionCallback<T extends PopupAction> = (action: T) => void;
 
-const LanguageContext = React.createContext<LanguageCode>('en-US');
+type LanguageContextValue = {
+  language: LanguageCode;
+  setLanguage: (code: LanguageCode) => void;
+};
+
+const LanguageContext = React.createContext<LanguageContextValue>({
+  language: 'en-US',
+  setLanguage: () => undefined,
+});
 
 const usePopupLanguage = () => {
-  const language = useContext(LanguageContext);
-  return { language, messages: POPUP_MESSAGES[language] };
+  const { language, setLanguage } = useContext(LanguageContext);
+  const headerRight = (
+    <LanguageSwitcher value={language} onChange={setLanguage} compact />
+  );
+  return {
+    language,
+    setLanguage,
+    messages: POPUP_MESSAGES[language],
+    headerRight,
+  };
 };
 
 const SignInInstructions = () => {
-  const { messages } = usePopupLanguage();
+  const { messages, headerRight } = usePopupLanguage();
   const copy = messages.signIn;
   const userguideUrl = browser.runtime.getURL('userguide.html');
 
   return (
-    <TitledComponent title="Hide My Email" subtitle={copy.subtitle}>
+    <TitledComponent
+      title="Hide My Email"
+      subtitle={copy.subtitle}
+      compactHeader
+      headerRight={headerRight}
+    >
       <div className="space-y-4">
         <div className="text-sm space-y-2 text-slate-600">
           <p>
@@ -313,7 +334,7 @@ const HmeGenerator = (props: {
   client: ICloudClient;
   onClearClientState: () => void;
 }) => {
-  const { messages } = usePopupLanguage();
+  const { messages, headerRight } = usePopupLanguage();
   const copy = messages.generator;
   const [hmeEmail, setHmeEmail] = useState<string>();
   const [hmeError, setHmeError] = useState<string>();
@@ -421,6 +442,19 @@ const HmeGenerator = (props: {
     <TitledComponent
       title="Hide My Email"
       subtitle={tabHost ? copy.subtitleForHost(tabHost) : copy.subtitleDefault}
+      compactHeader
+      headerRight={headerRight}
+      footer={
+        <div className="grid grid-cols-2 gap-2.5">
+          <FooterButton
+            onClick={() => props.callback('MANAGE')}
+            icon={faList}
+            label={copy.manageAddresses}
+            className="w-full"
+          />
+          <SignOutButton {...props} />
+        </div>
+      }
     >
       <div
         className={`hme-email-card ${
@@ -499,15 +533,6 @@ const HmeGenerator = (props: {
           {reservedHme && <ReservationResult hme={reservedHme} />}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <FooterButton
-          onClick={() => props.callback('MANAGE')}
-          icon={faList}
-          label={copy.manageAddresses}
-          className="w-full"
-        />
-        <SignOutButton {...props} />
-      </div>
     </TitledComponent>
   );
 };
@@ -646,19 +671,23 @@ const HmeDetails = (props: {
   const activationTitle = props.hme.isActive
     ? copy.deactivateTitle
     : copy.reactivateTitle;
+  const activationLabel = props.hme.isActive
+    ? copy.deactivateButton
+    : copy.reactivateButton;
 
   return (
-    <div className="hme-pane-enter space-y-3">
-      <div>
-        <p className="hme-meta-label">{copy.emailAddress}</p>
-        <p title={props.hme.hme} className="hme-meta-value">
-          {props.hme.isActive || (
-            <FontAwesomeIcon
-              title={copy.inactiveTitle}
-              icon={faBan}
-              className="hme-list-inactive mr-1"
-            />
+    <div className="hme-pane-enter space-y-2.5">
+      <div className="hme-detail-email">
+        <div className="flex items-center justify-between gap-2">
+          <p className="hme-meta-label">{copy.emailAddress}</p>
+          {!props.hme.isActive && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 bg-red-50 px-1.5 py-0.5 rounded-full">
+              <FontAwesomeIcon icon={faBan} />
+              {copy.inactiveTitle}
+            </span>
           )}
+        </div>
+        <p title={props.hme.hme} className="hme-detail-email-value">
           {props.hme.hme}
         </p>
       </div>
@@ -699,6 +728,7 @@ const HmeDetails = (props: {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <LoadingButton
+              className="hme-btn--sm"
               loading={isSaveSubmitting}
               disabled={isSaveSubmitting}
             >
@@ -706,7 +736,7 @@ const HmeDetails = (props: {
             </LoadingButton>
             <button
               type="button"
-              className="hme-btn hme-btn--ghost hme-btn--block"
+              className="hme-btn hme-btn--ghost hme-btn--block hme-btn--sm"
               disabled={isSaveSubmitting}
               onClick={() => {
                 setIsEditing(false);
@@ -720,10 +750,10 @@ const HmeDetails = (props: {
           </div>
         </form>
       ) : (
-        <>
+        <div className="space-y-2">
           <div>
             <p className="hme-meta-label">{copy.labelField}</p>
-            <p title={props.hme.label} className="hme-meta-value">
+            <p title={props.hme.label} className="hme-meta-value font-medium">
               {props.hme.label}
             </p>
           </div>
@@ -742,48 +772,50 @@ const HmeDetails = (props: {
           {props.hme.note && (
             <div>
               <p className="hme-meta-label">{copy.note}</p>
-              <p title={props.hme.note} className="hme-meta-value">
+              <p title={props.hme.note} className="hme-meta-note">
                 {props.hme.note}
               </p>
             </div>
           )}
-        </>
+        </div>
       )}
       {statusFeedback && (
         <div
-          className="hme-callout hme-callout--success py-1.5 px-2.5 text-xs"
+          className="hme-callout hme-callout--success py-1.5 px-2.5 text-xs items-center"
           role="status"
         >
-          <FontAwesomeIcon icon={faCheck} className="mt-0.5" />
+          <FontAwesomeIcon icon={faCheck} />
           <span>{statusFeedback}</span>
         </div>
       )}
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {!isEditing && (
-        <div className="space-y-2">
-          <div className="grid grid-cols-4 gap-2">
+        <div className="space-y-2 pt-1">
+          <div className="grid grid-cols-2 gap-1.5">
             <button
               title={copy.copyTitle}
               aria-label={copy.copyTitle}
-              className="hme-btn hme-btn--ghost hme-btn--block"
+              className="hme-btn hme-btn--soft hme-btn--block hme-btn--sm"
               onClick={onCopyClick}
               type="button"
             >
               <FontAwesomeIcon icon={faClipboard} />
+              <span>{copy.copyButton}</span>
             </button>
             <button
               title={copy.autofillTitle}
               aria-label={copy.autofillTitle}
-              className="hme-btn hme-btn--ghost hme-btn--block"
+              className="hme-btn hme-btn--ghost hme-btn--block hme-btn--sm"
               onClick={onAutofillClick}
               type="button"
             >
               <FontAwesomeIcon icon={faCheck} />
+              <span>{copy.autofillButton}</span>
             </button>
             <button
               title={copy.editTitle}
               aria-label={copy.editTitle}
-              className="hme-btn hme-btn--ghost hme-btn--block"
+              className="hme-btn hme-btn--ghost hme-btn--block hme-btn--sm"
               onClick={() => {
                 setIsEditing(true);
                 setIsConfirmingDelete(false);
@@ -792,23 +824,27 @@ const HmeDetails = (props: {
               type="button"
             >
               <FontAwesomeIcon icon={faPen} />
+              <span>{copy.editButton}</span>
             </button>
             <LoadingButton
               title={activationTitle}
               aria-label={activationTitle}
+              className="hme-btn--sm"
               variant={props.hme.isActive ? 'danger' : 'ghost'}
               onClick={onActivationClick}
               loading={isActivateSubmitting}
             >
               <FontAwesomeIcon icon={props.hme.isActive ? faBan : faRefresh} />
+              <span>{activationLabel}</span>
             </LoadingButton>
           </div>
           {!props.hme.isActive &&
             (isConfirmingDelete ? (
-              <div className="hme-callout hme-callout--warn flex-col space-y-2">
-                <p className="text-xs">{copy.confirmDeletePrompt}</p>
-                <div className="grid grid-cols-2 gap-2 w-full">
+              <div className="hme-confirm-box space-y-2" role="alert">
+                <p>{copy.confirmDeletePrompt}</p>
+                <div className="grid grid-cols-2 gap-1.5 w-full">
                   <LoadingButton
+                    className="hme-btn--sm"
                     variant="danger"
                     onClick={onDeletionClick}
                     loading={isDeleteSubmitting}
@@ -817,7 +853,7 @@ const HmeDetails = (props: {
                   </LoadingButton>
                   <button
                     type="button"
-                    className="hme-btn hme-btn--ghost hme-btn--block"
+                    className="hme-btn hme-btn--ghost hme-btn--block hme-btn--sm"
                     disabled={isDeleteSubmitting}
                     onClick={() => setIsConfirmingDelete(false)}
                   >
@@ -829,10 +865,11 @@ const HmeDetails = (props: {
               <button
                 type="button"
                 title={copy.deleteTitle}
-                className="hme-btn hme-btn--danger hme-btn--block"
+                className="hme-btn hme-btn--danger hme-btn--block hme-btn--sm"
                 onClick={() => setIsConfirmingDelete(true)}
               >
-                <FontAwesomeIcon icon={faTrashAlt} /> {copy.deleteButton}
+                <FontAwesomeIcon icon={faTrashAlt} />
+                <span>{copy.deleteButton}</span>
               </button>
             ))}
         </div>
@@ -862,7 +899,7 @@ const HmeManager = (props: {
   client: ICloudClient;
   onClearClientState: () => void;
 }) => {
-  const { messages } = usePopupLanguage();
+  const { messages, headerRight } = usePopupLanguage();
   const copy = messages.manager;
   const [fetchedHmeEmails, setFetchedHmeEmails] = useState<HmeEmail[]>();
   const [hmeEmailsError, setHmeEmailsError] = useState<string>();
@@ -945,26 +982,29 @@ const HmeManager = (props: {
       </div>
     );
 
-    const labelList = hmeEmails.map((hme, idx) => (
-      <button
-        key={hme.anonymousId}
-        aria-current={clampedSelectedIdx === idx}
-        type="button"
-        className={`hme-list-item ${
-          idx === clampedSelectedIdx ? 'is-active' : ''
-        }`}
-        onClick={() => setSelectedHmeIdx(idx)}
-      >
-        {hme.isActive ? (
-          hme.label
-        ) : (
-          <div title={copy.inactiveTitle}>
-            <FontAwesomeIcon icon={faBan} className="hme-list-inactive mr-1" />
-            {hme.label}
-          </div>
-        )}
-      </button>
-    ));
+    const labelList = (
+      <div className="hme-list-items">
+        {hmeEmails.map((hme, idx) => (
+          <button
+            key={hme.anonymousId}
+            aria-current={clampedSelectedIdx === idx}
+            type="button"
+            title={
+              hme.isActive ? hme.label : `${hme.label} (${copy.inactiveTitle})`
+            }
+            className={`hme-list-item ${
+              idx === clampedSelectedIdx ? 'is-active' : ''
+            }`}
+            onClick={() => setSelectedHmeIdx(idx)}
+          >
+            {!hme.isActive && (
+              <FontAwesomeIcon icon={faBan} className="hme-list-inactive" />
+            )}
+            <span className="hme-list-item-text">{hme.label}</span>
+          </button>
+        ))}
+      </div>
+    );
 
     const noSearchResult = (
       <div className="hme-empty wrap-break-word">
@@ -1014,18 +1054,31 @@ const HmeManager = (props: {
     return hmeListGrid(fetchedHmeEmails);
   };
 
+  const hasListGrid =
+    !isFetching &&
+    !hmeEmailsError &&
+    Boolean(fetchedHmeEmails && fetchedHmeEmails.length > 0);
+
   return (
-    <TitledComponent title="Hide My Email" subtitle={copy.subtitle}>
+    <TitledComponent
+      title="Hide My Email"
+      subtitle={copy.subtitle}
+      compactHeader
+      headerRight={headerRight}
+      flushContent={hasListGrid}
+      footer={
+        <div className="grid grid-cols-2 gap-2.5">
+          <FooterButton
+            onClick={() => props.callback('GENERATE')}
+            icon={faPlus}
+            label={copy.newAddress}
+            className="w-full"
+          />
+          <SignOutButton {...props} />
+        </div>
+      }
+    >
       {resolveMainChildComponent()}
-      <div className="grid grid-cols-2 gap-3">
-        <FooterButton
-          onClick={() => props.callback('GENERATE')}
-          icon={faPlus}
-          label={copy.newAddress}
-          className="w-full"
-        />
-        <SignOutButton {...props} />
-      </div>
     </TitledComponent>
   );
 };
@@ -1159,30 +1212,24 @@ const Popup = () => {
     !clientAuthStateSynced ||
     (state !== PopupState.SignedOut && client === undefined);
 
+  const languageContextValue = useMemo(
+    () => ({ language, setLanguage }),
+    [language, setLanguage]
+  );
+
   return (
-    <LanguageContext.Provider value={language}>
-      <div className="hme-app min-h-full flex items-center justify-center p-4">
-        <div className="max-w-md w-full">
-          {!isLanguageLoading && (
-            <div className="flex justify-end mb-2">
-              <LanguageSwitcher
-                value={language}
-                onChange={setLanguage}
-                compact
-              />
-            </div>
-          )}
-          {isLoading ? (
-            <Spinner />
-          ) : (
-            transitionToNextStateElement(
-              state,
-              setState,
-              client,
-              clearClientState
-            )
-          )}
-        </div>
+    <LanguageContext.Provider value={languageContextValue}>
+      <div className="hme-app w-full p-3">
+        {isLoading ? (
+          <Spinner />
+        ) : (
+          transitionToNextStateElement(
+            state,
+            setState,
+            client,
+            clearClientState
+          )
+        )}
       </div>
     </LanguageContext.Provider>
   );

@@ -87,6 +87,10 @@ export const ErrorMessage = (props: { children?: React.ReactNode }) => {
 export const TitledComponent = (props: {
   title: string;
   subtitle: string;
+  compactHeader?: boolean;
+  headerRight?: React.ReactNode;
+  flushContent?: boolean;
+  footer?: React.ReactNode;
   children?: React.ReactNode;
 }) => {
   const children =
@@ -94,24 +98,49 @@ export const TitledComponent = (props: {
 
   return (
     <div className="text-base space-y-3">
-      <div className="hme-header">
-        <div className="hme-logo" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z" />
-          </svg>
+      {props.compactHeader ? (
+        <div className="hme-header hme-header--compact">
+          <div className="hme-header-brand">
+            <div className="hme-logo" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z" />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <h1 className="hme-title">{props.title}</h1>
+              <h2 className="hme-subtitle">{props.subtitle}</h2>
+            </div>
+          </div>
+          {props.headerRight && (
+            <div className="shrink-0">{props.headerRight}</div>
+          )}
         </div>
-        <h1 className="hme-title">{props.title}</h1>
-        <h2 className="hme-subtitle">{props.subtitle}</h2>
-      </div>
+      ) : (
+        <div className="hme-header">
+          <div className="hme-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z" />
+            </svg>
+          </div>
+          <h1 className="hme-title">{props.title}</h1>
+          <h2 className="hme-subtitle">{props.subtitle}</h2>
+        </div>
+      )}
       {children?.map((child, key) => {
         return (
           child && (
-            <div className="hme-section" key={key}>
+            <div
+              className={`hme-section ${
+                props.flushContent && key === 0 ? 'hme-section--flush' : ''
+              }`}
+              key={key}
+            >
               {child}
             </div>
           )
         );
       })}
+      {props.footer && <div>{props.footer}</div>}
     </div>
   );
 };
@@ -179,7 +208,7 @@ export const LanguageSwitcher = (props: {
             value={language.code}
             lang={language.code}
           >
-            {language.flag} {language.name}
+            {language.name}
           </option>
         ))}
       </select>

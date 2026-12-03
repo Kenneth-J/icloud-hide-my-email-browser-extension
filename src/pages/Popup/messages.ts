@@ -66,10 +66,15 @@ export type PopupMessages = {
     note: string;
     notePlaceholder: string;
     copyTitle: string;
+    copyButton: string;
     autofillTitle: string;
+    autofillButton: string;
     editTitle: string;
+    editButton: string;
     deactivateTitle: string;
+    deactivateButton: string;
     reactivateTitle: string;
+    reactivateButton: string;
     deleteTitle: string;
     deleteButton: string;
     confirmDeletePrompt: string;
@@ -164,10 +169,15 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
       note: 'Notiz',
       notePlaceholder: 'Notiz hinzufügen…',
       copyTitle: 'In die Zwischenablage kopieren',
+      copyButton: 'Kopieren',
       autofillTitle: 'Auf der Seite ausfüllen',
+      autofillButton: 'Ausfüllen',
       editTitle: 'Label oder Notiz bearbeiten',
+      editButton: 'Bearbeiten',
       deactivateTitle: 'Adresse deaktivieren',
+      deactivateButton: 'Deaktivieren',
       reactivateTitle: 'Erneut aktivieren',
+      reactivateButton: 'Aktivieren',
       deleteTitle: 'Adresse endgültig löschen',
       deleteButton: 'Endgültig löschen',
       confirmDeletePrompt:
@@ -261,10 +271,15 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
       note: 'Note',
       notePlaceholder: 'Add a note…',
       copyTitle: 'Copy to clipboard',
+      copyButton: 'Copy',
       autofillTitle: 'Autofill on page',
+      autofillButton: 'Autofill',
       editTitle: 'Edit label or note',
+      editButton: 'Edit',
       deactivateTitle: 'Deactivate address',
+      deactivateButton: 'Deactivate',
       reactivateTitle: 'Reactivate',
+      reactivateButton: 'Reactivate',
       deleteTitle: 'Permanently delete address',
       deleteButton: 'Delete permanently',
       confirmDeletePrompt:
@@ -355,10 +370,15 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
       note: '补充备注',
       notePlaceholder: '写点备注方便以后区分...',
       copyTitle: '复制到剪贴板',
+      copyButton: '复制',
       autofillTitle: '自动在网页上填充',
+      autofillButton: '填充',
       editTitle: '编辑标签或备注',
+      editButton: '编辑',
       deactivateTitle: '停用此邮箱',
+      deactivateButton: '停用',
       reactivateTitle: '重新启用',
+      reactivateButton: '启用',
       deleteTitle: '彻底删除此项',
       deleteButton: '彻底删除',
       confirmDeletePrompt: '确定要彻底删除此地址吗？删除后无法恢复。',
@@ -449,10 +469,15 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
       note: '備註',
       notePlaceholder: '新增備註方便日後辨識…',
       copyTitle: '複製到剪貼簿',
+      copyButton: '複製',
       autofillTitle: '在網頁上自動填入',
+      autofillButton: '填入',
       editTitle: '編輯標籤或備註',
+      editButton: '編輯',
       deactivateTitle: '停用此地址',
+      deactivateButton: '停用',
       reactivateTitle: '重新啟用',
+      reactivateButton: '啟用',
       deleteTitle: '永久刪除此地址',
       deleteButton: '永久刪除',
       confirmDeletePrompt: '確定要永久刪除此地址嗎？刪除後將無法復原。',
@@ -545,10 +570,15 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
       note: 'メモ',
       notePlaceholder: 'メモを入力…',
       copyTitle: 'クリップボードにコピー',
+      copyButton: 'コピー',
       autofillTitle: 'ページに自動入力',
+      autofillButton: '自動入力',
       editTitle: 'ラベルやメモを編集',
+      editButton: '編集',
       deactivateTitle: 'アドレスを無効化',
+      deactivateButton: '無効化',
       reactivateTitle: '再有効化',
+      reactivateButton: '再有効化',
       deleteTitle: 'アドレスを完全に削除',
       deleteButton: '完全に削除',
       confirmDeletePrompt:
@@ -642,10 +672,15 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
       note: '메모',
       notePlaceholder: '메모 추가…',
       copyTitle: '클립보드에 복사',
+      copyButton: '복사',
       autofillTitle: '페이지에 자동 완성',
+      autofillButton: '자동 완성',
       editTitle: '레이블 또는 메모 편집',
+      editButton: '편집',
       deactivateTitle: '주소 비활성화',
+      deactivateButton: '비활성화',
       reactivateTitle: '다시 활성화',
+      reactivateButton: '활성화',
       deleteTitle: '주소 영구 삭제',
       deleteButton: '영구 삭제',
       confirmDeletePrompt:
@@ -740,10 +775,15 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
       note: 'Note',
       notePlaceholder: 'Ajouter une note…',
       copyTitle: 'Copier dans le presse-papiers',
+      copyButton: 'Copier',
       autofillTitle: 'Remplir sur la page',
+      autofillButton: 'Remplir',
       editTitle: 'Modifier l’étiquette ou la note',
+      editButton: 'Modifier',
       deactivateTitle: 'Désactiver l’adresse',
+      deactivateButton: 'Désactiver',
       reactivateTitle: 'Réactiver',
+      reactivateButton: 'Réactiver',
       deleteTitle: 'Supprimer définitivement l’adresse',
       deleteButton: 'Supprimer définitivement',
       confirmDeletePrompt:
@@ -837,10 +877,15 @@ export const POPUP_MESSAGES: Record<LanguageCode, PopupMessages> = {
       note: 'Nota',
       notePlaceholder: 'Añadir una nota…',
       copyTitle: 'Copiar al portapapeles',
+      copyButton: 'Copiar',
       autofillTitle: 'Rellenar en la página',
+      autofillButton: 'Rellenar',
       editTitle: 'Editar etiqueta o nota',
+      editButton: 'Editar',
       deactivateTitle: 'Desactivar dirección',
+      deactivateButton: 'Desactivar',
       reactivateTitle: 'Reactivar',
+      reactivateButton: 'Reactivar',
       deleteTitle: 'Eliminar dirección permanentemente',
       deleteButton: 'Eliminar permanentemente',
       confirmDeletePrompt:
