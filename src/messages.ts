@@ -7,6 +7,8 @@ export enum MessageType {
   ReservationRequest,
   ReservationResponse,
   ActiveInputElementWrite,
+  UndoRequest,
+  UndoResponse,
 }
 
 export type Message<T> = {
@@ -31,7 +33,19 @@ export type ActiveInputElementWriteData = {
   copyToClipboard: boolean;
 };
 
-export type ReservationResponseData = GenerationResponseData;
+export type ReservationResponseData = GenerationResponseData & {
+  anonymousId?: string;
+};
+
+export type UndoRequestData = {
+  anonymousId: string;
+  elementId: string;
+};
+
+export type UndoResponseData = {
+  elementId: string;
+  error?: string;
+};
 
 export const sendMessageToTab = async (
   type: MessageType,

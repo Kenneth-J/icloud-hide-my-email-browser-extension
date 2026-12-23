@@ -16,6 +16,7 @@ import {
   MessageType,
   ReservationRequestData,
   sendMessageToTab,
+  UndoRequestData,
 } from '../../messages';
 import browser from 'webextension-polyfill';
 import {
@@ -141,9 +142,10 @@ browser.runtime.onMessage.addListener(async (uncastedMessage: unknown) => {
         // skipping token validation.
         try {
           const pms = new PremiumMailSettings(client);
-          await pms.reserveHme(hme, label);
+          const { anonymousId } = await pms.reserveHme(hme, label);
           await sendMessageToTab(MessageType.ReservationResponse, {
             hme,
+            anonymousId,
             elementId,
           });
         } catch (e) {
@@ -158,6 +160,34 @@ browser.runtime.onMessage.addListener(async (uncastedMessage: unknown) => {
       break;
   }
 });
+
+const undoReservation = async (
+  { anonymousId, elementId }: UndoRequestData,
+  tab?: browser.Tabs.Tab
+) => {
+  let error: string | undefined;
+  try {
+    const pms = new PremiumMailSettings(await constructClient());
+    await pms.deactivateHme(anonymousId);
+  } catch (e) {
+    error = e.toString();
+  }
+
+  await sendMessageToTab(MessageType.UndoResponse, { elementId, error }, tab);
+};
+
+const onUndoRequest = async (
+  uncastedMessage: unknown,
+  sender: browser.Runtime.MessageSender
+) => {
+  const { type, data } = uncastedMessage as Message<UndoRequestData>;
+  if (type === MessageType.UndoRequest) {
+    // Answer the tab that asked, even if the user has switched tabs since.
+    await undoReservation(data, sender.tab);
+  }
+};
+
+browser.runtime.onMessage.addListener(onUndoRequest);
 
 // ===== Context menu =====
 

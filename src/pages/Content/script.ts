@@ -1,9 +1,11 @@
 import {
   ActiveInputElementWriteData,
-  GenerationResponseData,
   Message,
   MessageType,
   ReservationRequestData,
+  ReservationResponseData,
+  UndoRequestData,
+  UndoResponseData,
 } from '../../messages';
 import './index.css';
 import browser from 'webextension-polyfill';
@@ -13,6 +15,8 @@ const EMAIL_INPUT_QUERY_STRING =
   'input[type="email"], input[name="email"], input[id="email"]';
 
 const LOADING_COPY = 'Hide My Email — Loading...';
+const UNDO_COPY = 'Undo and deactivate this address';
+const UNDO_TIMEOUT_MS = 10_000;
 
 // A unique CSS class prefix is used to guarantee that the style injected
 // by the extension does not interfere with the existing style of
@@ -29,6 +33,11 @@ type InlineSuggestion = {
   listeners: AbortController;
   hme?: string;
   pending?: { hme: string; value: string };
+  undo?: {
+    anonymousId: string;
+    hme: string;
+    value: string;
+  };
 };
 
 const setButton = (
@@ -47,11 +56,73 @@ const setButton = (
 export default async function main(): Promise<void> {
   const options = await getBrowserStorageValue('iCloudHmeOptions');
   let active: InlineSuggestion | undefined;
+  // Outlives the button, so that a deactivated address never stays in a field
+  // that the user left before iCloud answered.
+  const pendingUndos = new Map<string, InlineSuggestion>();
 
   const dismiss = () => {
     active?.listeners.abort();
     active?.button.remove();
     active = undefined;
+  };
+
+  const writeValue = (input: HTMLInputElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+
+  const listen = (
+    suggestion: InlineSuggestion,
+    onClick: (event: MouseEvent) => void
+  ) => {
+    const { input, button, listeners } = suggestion;
+    const { signal } = listeners;
+    const onBlur = (e: FocusEvent) => {
+      if (e.relatedTarget !== input && e.relatedTarget !== button) dismiss();
+    };
+    input.addEventListener('blur', onBlur, { signal });
+    button.addEventListener('blur', onBlur, { signal });
+    button.addEventListener('mousedown', (e) => e.preventDefault(), { signal });
+    button.addEventListener('click', onClick, { signal });
+  };
+
+  // Replaces the suggestion with a button that takes the reservation back.
+  // It disappears after a while, or once the user edits or leaves the field.
+  const offerUndo = (suggestion: InlineSuggestion) => {
+    const { button, input, elementId } = suggestion;
+    suggestion.listeners = new AbortController();
+    const { signal } = suggestion.listeners;
+    listen(suggestion, requestUndo);
+    setButton(button, UNDO_COPY, 'ready');
+    input.addEventListener('input', dismiss, { signal });
+    const timeout = setTimeout(() => {
+      if (active === suggestion && !pendingUndos.has(elementId)) dismiss();
+    }, UNDO_TIMEOUT_MS);
+    signal.addEventListener('abort', () => clearTimeout(timeout));
+  };
+
+  const requestUndo = async (event: MouseEvent) => {
+    if (!event.isTrusted || event.button !== 0 || !active?.undo) return;
+    const { button, input, elementId, undo } = active;
+    if (button.disabled) return;
+    event.preventDefault();
+    if (
+      !input.isConnected ||
+      input.nextSibling !== button ||
+      button.textContent !== UNDO_COPY
+    ) {
+      dismiss();
+      return;
+    }
+
+    if (document.activeElement === button) input.focus({ preventScroll: true });
+    pendingUndos.set(elementId, active);
+    setButton(button, LOADING_COPY, 'loading');
+    await browser.runtime.sendMessage({
+      type: MessageType.UndoRequest,
+      data: { anonymousId: undo.anonymousId, elementId },
+    } as Message<UndoRequestData>);
   };
 
   const reserve = async (event: MouseEvent) => {
@@ -92,18 +163,11 @@ export default async function main(): Promise<void> {
     const button = document.createElement('button');
     const elementId = crypto.getRandomValues(new Uint32Array(4)).join('-');
     const listeners = new AbortController();
-    const { signal } = listeners;
     active = { input, button, elementId, listeners };
     button.type = 'button';
     button.classList.add(className('button'));
     setButton(button, LOADING_COPY, 'loading');
-    const onBlur = (e: FocusEvent) => {
-      if (e.relatedTarget !== input && e.relatedTarget !== button) dismiss();
-    };
-    input.addEventListener('blur', onBlur, { signal });
-    button.addEventListener('blur', onBlur, { signal });
-    button.addEventListener('mousedown', (e) => e.preventDefault(), { signal });
-    button.addEventListener('click', reserve, { signal });
+    listen(active, reserve);
     input.after(button);
     await browser.runtime.sendMessage({
       type: MessageType.GenerateRequest,
@@ -199,8 +263,8 @@ export default async function main(): Promise<void> {
       case MessageType.GenerateResponse:
       case MessageType.ReservationResponse:
         {
-          const { hme, elementId, error } =
-            message.data as GenerationResponseData;
+          const { hme, elementId, error, anonymousId } =
+            message.data as ReservationResponseData;
           if (!active || active.elementId !== elementId) break;
           const { input, button, pending } = active;
           if (message.type === MessageType.GenerateResponse && pending) break;
@@ -224,10 +288,38 @@ export default async function main(): Promise<void> {
             dismiss();
             break;
           }
-          removeButtonSupport(input);
-          input.value = hme;
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-          input.dispatchEvent(new Event('change', { bubbles: true }));
+          const suggestion = active;
+          suggestion.listeners.abort();
+          input.removeEventListener('focus', onFocus);
+          writeValue(input, hme);
+          // The page may have reacted by moving on from the field.
+          if (
+            !anonymousId ||
+            active !== suggestion ||
+            document.activeElement !== input
+          ) {
+            suggestion.button.remove();
+            if (active === suggestion) active = undefined;
+            break;
+          }
+          suggestion.undo = { anonymousId, hme, value: pending.value };
+          offerUndo(suggestion);
+        }
+        break;
+      case MessageType.UndoResponse:
+        {
+          const { elementId, error } = message.data as UndoResponseData;
+          const suggestion = pendingUndos.get(elementId);
+          if (!suggestion?.undo) break;
+          pendingUndos.delete(elementId);
+          const { input, button, undo } = suggestion;
+          if (error) {
+            setButton(button, error, 'error');
+            break;
+          }
+          if (active === suggestion) dismiss();
+          if (input.value === undo.hme) writeValue(input, undo.value);
+          addButtonSupport(input);
         }
         break;
       case MessageType.ActiveInputElementWrite:

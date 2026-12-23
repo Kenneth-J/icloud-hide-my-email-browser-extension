@@ -17,6 +17,7 @@ test('autofill reserves the suggestion and notifies the website', async ({
   await button.click();
   await expect(field).toHaveValue(suggestion);
   await expect(button).toHaveCount(0);
+  await expect(website.getByRole('button', { name: /Undo/ })).toBeVisible();
   expect(await website.evaluate('window.events')).toEqual(['input', 'change']);
   expect(account.emails).toContainEqual(
     expect.objectContaining({ hme: suggestion, label: 'shop.test' })
@@ -72,6 +73,8 @@ test('a dynamic replacement form still receives exactly one suggestion', async (
   await expect(field).toHaveValue(suggestion);
   expect(account.generated).toBe(2);
   expect(account.reservations).toBe(1);
+  // The undo button removes itself after ten seconds.
+  await expect(website.getByRole('button')).toHaveCount(0, { timeout: 12000 });
   await expect
     .soft(website.locator('form'))
     .toHaveScreenshot('form-filled.png');
